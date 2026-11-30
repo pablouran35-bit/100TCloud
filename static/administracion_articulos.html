@@ -189,6 +189,17 @@
       overflow-wrap: anywhere;
     }
 
+    #nombres-proveedor { margin: .8rem 0; }
+    #nombres-proveedor summary { cursor: pointer; font-weight: 600; }
+    #nombres-proveedor table { width: 100%; border-collapse: collapse; margin-bottom: .65rem; }
+    #nombres-proveedor th, #nombres-proveedor td {
+      text-align: left;
+      border-bottom: 1px solid #dbe4ed;
+      padding: .4rem;
+      overflow-wrap: anywhere;
+    }
+    #nombres-proveedor select { max-width: 100%; }
+
     .mensaje {
       min-height: 20px;
       font-size: 14px;
@@ -318,6 +329,25 @@
           <p id="detalle-unidad"></p>
           <p id="detalle-estado"></p>
           <p id="detalle-observaciones"></p>
+          <details id="nombres-proveedor">
+            <summary>Nombres por proveedor</summary>
+            <p id="nombres-proveedor-mensaje" role="status"></p>
+            <div style="overflow-x:auto">
+              <table>
+                <thead><tr><th scope="col">Proveedor</th><th scope="col">Descripción</th><th scope="col">Código</th><th scope="col">Acciones</th></tr></thead>
+                <tbody id="nombres-proveedor-filas"></tbody>
+              </table>
+            </div>
+            <form id="nombres-proveedor-form" hidden>
+              <label>Proveedor <select name="proveedor" required></select></label>
+              <label>Descripción en el proveedor <input name="descripcion" maxlength="400" required></label>
+              <label>Código del proveedor (opcional) <input name="codigo" maxlength="120"></label>
+              <div class="botones">
+                <button type="submit" id="nombres-proveedor-guardar">Agregar nombre</button>
+                <button type="button" id="nombres-proveedor-cancelar" class="secundario" hidden>Cancelar edición</button>
+              </div>
+            </form>
+          </details>
 
           <div class="botones">
             <button

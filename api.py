@@ -4,6 +4,7 @@ import os
 
 from areas_api import router as router_areas
 from articulos_api import router as router_articulos
+from importar_compras_caja_api import router as router_importar_compras_caja
 from proveedores_api import router as router_proveedores
 from planillas_api import router as router_planillas
 from usuarios_api import router as router_usuarios
@@ -37,7 +38,7 @@ DURACION_SESION_HORAS = 12
 
 app = FastAPI(
     title="100TCloud",
-    version="1.0.7"
+    version="1.0.8"
 )
 
 
@@ -56,6 +57,7 @@ from correccion_articulos_api import router as router_correccion_articulos
 app.include_router(router_correccion_articulos)
 app.include_router(router_administracion)
 app.include_router(router_articulos)
+app.include_router(router_importar_compras_caja)
 app.include_router(router_areas)
 app.include_router(router_proveedores)
 app.include_router(router_planillas)

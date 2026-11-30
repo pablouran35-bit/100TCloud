@@ -3,12 +3,14 @@ from pydantic import BaseModel
 
 import productoscloud
 from administracion_api import requiere_administracion
+from articulos_proveedor import router as router_nombres_proveedor
 
 
 router = APIRouter(
     prefix="/administracion/articulos",
     tags=["Administración"]
 )
+router.include_router(router_nombres_proveedor)
 
 
 class DatosArticulo(BaseModel):

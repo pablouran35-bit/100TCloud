@@ -139,6 +139,7 @@ function mostrarArticulos() {
 
 function seleccionarArticulo(articulo) {
   articuloSeleccionado = articulo;
+  prepararNombresProveedor();
 
   document.getElementById("detalle-nombre").textContent = articulo.nombre;
   document.getElementById("detalle-unidad").textContent =
@@ -158,6 +159,117 @@ function seleccionarArticulo(articulo) {
   }
   mostrarArticulos();
 }
+
+const nombresProveedor = document.getElementById("nombres-proveedor");
+const nombresProveedorForm = document.getElementById("nombres-proveedor-form");
+const nombresProveedorFilas = document.getElementById("nombres-proveedor-filas");
+const nombresProveedorMensaje = document.getElementById("nombres-proveedor-mensaje");
+const nombresProveedorGuardar = document.getElementById("nombres-proveedor-guardar");
+const nombresProveedorCancelar = document.getElementById("nombres-proveedor-cancelar");
+let nombreProveedorEnEdicion = null;
+let consultandoNombresProveedor = false;
+
+function prepararNombresProveedor() {
+  nombresProveedor.open = false;
+  nombresProveedorForm.hidden = true;
+  nombresProveedorFilas.replaceChildren();
+  nombresProveedorMensaje.textContent = "";
+  editarNombreProveedor();
+}
+
+function editarNombreProveedor(nombre) {
+  nombresProveedorForm.reset();
+  nombreProveedorEnEdicion = nombre?.id ?? null;
+  nombresProveedorGuardar.textContent = nombre ? "Guardar cambios" : "Agregar nombre";
+  nombresProveedorCancelar.hidden = !nombre;
+  if (nombre) {
+    nombresProveedorForm.elements.proveedor.value = nombre.proveedor_id;
+    nombresProveedorForm.elements.descripcion.value = nombre.descripcion;
+    nombresProveedorForm.elements.codigo.value = nombre.codigo || "";
+    nombresProveedorForm.elements.descripcion.focus();
+  }
+}
+
+function rutaNombresProveedor(articuloId) {
+  return "/administracion/articulos/" + articuloId + "/nombres-proveedor";
+}
+
+async function cargarNombresProveedor(articuloId, mensaje = "") {
+  const datos = await llamarApi(rutaNombresProveedor(articuloId));
+  if (articuloSeleccionado?.id !== articuloId) return;
+  nombresProveedorForm.elements.proveedor.replaceChildren(new Option("Elegí un proveedor", ""),
+    ...datos.proveedores.map((p) => new Option(p.nombre + (p.activo ? "" : " (inactivo)"), p.id)));
+  nombresProveedorFilas.replaceChildren();
+  for (const nombre of datos.nombres) {
+    const fila = nombresProveedorFilas.insertRow();
+    for (const valor of [nombre.proveedor, nombre.descripcion, nombre.codigo || "—"]) {
+      fila.insertCell().textContent = valor;
+    }
+    const acciones = fila.insertCell();
+    const editar = document.createElement("button");
+    editar.type = "button";
+    editar.textContent = "Editar";
+    editar.addEventListener("click", () => editarNombreProveedor(nombre));
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.textContent = "Quitar";
+    quitar.addEventListener("click", () => {
+      if (!consultandoNombresProveedor && confirm("¿Quitar este nombre del proveedor?")) {
+        ejecutarNombresProveedor(articuloId, async () => {
+          await llamarApi(rutaNombresProveedor(articuloId) + "/" + nombre.id, {method: "DELETE"});
+          await cargarNombresProveedor(articuloId, "Nombre quitado.");
+        });
+      }
+    });
+    acciones.append(editar, " ", quitar);
+  }
+  nombresProveedorForm.hidden = !datos.proveedores.length;
+  nombresProveedorMensaje.textContent = mensaje || (datos.proveedores.length
+    ? (datos.nombres.length ? "" : "Este artículo todavía no tiene nombres por proveedor.")
+    : "Primero cargá un proveedor.");
+  editarNombreProveedor();
+}
+
+async function ejecutarNombresProveedor(articuloId, tarea) {
+  if (consultandoNombresProveedor) return;
+  consultandoNombresProveedor = true;
+  nombresProveedorGuardar.disabled = true;
+  nombresProveedorMensaje.textContent = "Consultando…";
+  try {
+    await tarea();
+  } catch (error) {
+    if (articuloSeleccionado?.id === articuloId) nombresProveedorMensaje.textContent = error.message;
+  } finally {
+    consultandoNombresProveedor = false;
+    nombresProveedorGuardar.disabled = false;
+    const actual = articuloSeleccionado?.id;
+    if (actual && actual !== articuloId && nombresProveedor.open && nombresProveedorForm.hidden) {
+      ejecutarNombresProveedor(actual, () => cargarNombresProveedor(actual));
+    }
+  }
+}
+
+nombresProveedor.addEventListener("toggle", () => {
+  const id = articuloSeleccionado?.id;
+  if (nombresProveedor.open && id && nombresProveedorForm.hidden) {
+    ejecutarNombresProveedor(id, () => cargarNombresProveedor(id));
+  }
+});
+nombresProveedorCancelar.addEventListener("click", () => editarNombreProveedor());
+nombresProveedorForm.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  const id = articuloSeleccionado?.id;
+  if (!id) return;
+  const nombreId = nombreProveedorEnEdicion;
+  const {proveedor, descripcion, codigo} = nombresProveedorForm.elements;
+  ejecutarNombresProveedor(id, async () => {
+    await llamarApi(rutaNombresProveedor(id) + (nombreId ? "/" + nombreId : ""), {
+      method: nombreId ? "PUT" : "POST",
+      body: JSON.stringify({proveedor_id: Number(proveedor.value), descripcion: descripcion.value, codigo: codigo.value})
+    });
+    await cargarNombresProveedor(id, "Nombre guardado.");
+  });
+});
 
 campoBusqueda.addEventListener("input", () => {
   articuloSeleccionado = null;

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Importar compras · 100t Compras</title>
+  <script src="/app/importar_compras.js" defer></script>
+  <style>
+    body { margin: 0; font: 1rem system-ui, sans-serif; background: #eef3f1; color: #162725; }
+    main { margin: auto; max-width: 1480px; padding: 1rem; }
+    header, form, .controles { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+    header { justify-content: space-between; }
+    section, dialog { border: 1px solid #c8d8d1; background: white; padding: 1rem; border-radius: .65rem; }
+    section, .controles, .grilla { margin-top: 1rem; }
+    label { display: grid; gap: .3rem; }
+    button, input, select { font: inherit; padding: .4em; max-width: 100%; }
+    button { cursor: pointer; }
+    .grilla { overflow: auto; max-height: 60vh; border: 1px solid #c8d8d1; }
+    table { border-spacing: 0; width: 100%; font-size: .875rem; }
+    th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #dfe9e4; padding: .55rem; }
+    th { position: sticky; top: 0; background: #deefe7; }
+    td { min-width: 5rem; }
+    td:nth-child(5), td:nth-child(8) { min-width: 13rem; }
+    .numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    dialog { width: min(650px, 85vw); }
+    dialog::backdrop { background: #16272566; }
+    dialog form { display: grid; margin-top: .7rem; }
+    .avisos { color: #774316; }
+    .precio-actual { color: #195840; font-weight: 650; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body><main>
+  <header><h1>Importar compras</h1><a href="/app/administracion_menu.html">Administración</a></header>
+  <p id="estado" role="status" aria-live="polite"></p>
+  <section id="carga" hidden>
+    <form id="cargar">
+      <label>Export de Caja 100T (.xlsx)<input id="archivo" type="file" accept=".xlsx" required></label>
+      <button id="leer">Ver vista previa</button>
+    </form>
+    <p>Revisá los renglones y confirmá la importación cuando estén listos.</p>
+  </section>
+  <section id="vista" hidden>
+    <h2 id="nombre"></h2>
+    <p id="resumen"></p>
+    <p>El último precio se determina por fecha de factura o, si falta, por fecha de Caja. Revisá las filas con precios distintos en la misma fecha.</p>
+    <div class="controles">
+      <label>Estado <select id="filtro"><option value="">Todos</option><option value="candidata">Candidatas</option><option value="revisar">Para revisar</option><option value="movimiento">Otros movimientos</option><option value="decidida">Con decisión</option><option value="ultimo-precio">Últimos precios y empates</option></select></label>
+      <label>Buscar <input id="buscar" type="search" placeholder="ID Caja, proveedor o material"></label>
+      <button id="confirmar" type="button" disabled>Confirmar importación</button>
+    </div>
+    <div class="grilla" tabindex="0" role="region" aria-label="Movimientos de Caja">
+      <table>
+        <thead><tr><th>ID Caja</th><th>Fecha</th><th>Proveedor</th><th>Obra / Área</th><th>Renglón original</th>
+          <th>Cantidad</th><th>Precio unit.</th><th>Último precio</th><th>Artículo en la app</th><th>Estado</th><th>Revisión</th></tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
+    <div class="controles"><button id="anterior" type="button">Anterior</button><span id="pagina"></span><button id="siguiente" type="button">Siguiente</button></div>
+  </section>
+  <dialog id="detalle" aria-labelledby="titulo-detalle">
+    <h2 id="titulo-detalle"></h2>
+    <p id="original"></p><p id="datos-fila"></p><p id="motivos" class="avisos"></p>
+    <form id="revision">
+      <label>Decisión <select name="decision"><option value="">Pendiente</option><option>Importar</option><option>Revisar</option><option>Omitir</option></select></label>
+      <label>Proveedor <select name="proveedor"></select></label>
+      <label>Artículo interno <input name="producto" list="catalogo-productos" autocomplete="off"></label>
+      <datalist id="catalogo-productos"></datalist>
+      <label><span><input name="crear" type="checkbox"> Crear artículo nuevo</span></label>
+      <label id="nuevo-articulo" hidden>Nombre interno nuevo <input name="nuevo" maxlength="200"></label>
+      <p id="parecidos" class="avisos"></p>
+      <label>Unidad confirmada <input name="unidad"></label>
+      <label>Descripción para guardar como nombre del proveedor (opcional) <input name="alias" maxlength="400"></label>
+      <div class="controles"><button>Aplicar a la vista previa</button><button id="cerrar" type="button">Cancelar</button></div>
+      <p id="error-fila" role="status"></p>
+    </form>
+  </dialog>
+</main></body>
+</html>
