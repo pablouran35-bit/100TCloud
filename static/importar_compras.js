@@ -28,7 +28,7 @@ function ultimosPreciosCaja(filas, decisiones) {
       const [x, y, z] = orden(mejor);
       return a > x || (a === x && (b > y || (b === y && c > z))) ? actual : mejor;
     });
-    resultado.set(fila.id, {fecha, texto: decision?.decision === "Importar" ? "Último confirmado" : "Último candidato"});
+    resultado.set(fila.id, {fecha, texto: ["Importar", "Guardada"].includes(decision?.decision) ? "Último confirmado" : "Último candidato"});
   }
   return resultado;
 }
@@ -54,6 +54,14 @@ function ultimosPreciosCaja(filas, decisiones) {
   let precios = new Map();
   const editor = $("revision");
   const pendientes = () => [...decisiones.values()].filter((d) => d.decision === "Importar");
+
+  function sumarCatalogo(lista) {
+    for (const p of lista) {
+      productos.set(p.id, p);
+      nombres.set(p.id, p.nombre + " · " + (p.unidad || "sin unidad") + " · #" + p.id);
+    }
+    $("catalogo-productos").replaceChildren(...[...nombres.values()].map((nombre) => new Option(nombre)));
+  }
 
   function mostrarAlta() {
     const {crear, nuevo, producto} = editor.elements;
@@ -187,6 +195,14 @@ function ultimosPreciosCaja(filas, decisiones) {
       const resultado = await respuesta.json();
       if (!respuesta.ok) throw new Error(resultado.detail || "No se pudo guardar la importación.");
       for (const [id, d] of filas) decisiones.set(id, {...d, decision: resultado.simulada ? "Simulada" : "Guardada"});
+      const nuevos = resultado.catalogo_nuevo || [];
+      sumarCatalogo(nuevos);
+      for (const [id, decision] of decisiones) {
+        if (!decision.nuevo) continue;
+        const creado = nuevos.find((p) => p.nombre.trim().toLowerCase() === decision.nuevo.trim().toLowerCase());
+        if (creado) decisiones.set(id, {...decision, producto: creado.id, nuevo: ""});
+      }
+      precios = ultimosPreciosCaja(datos.filas, decisiones);
       estado.textContent = (resultado.simulada ? "Simulación completada. " : "Importación guardada. ")
         + resultado.importadas + " renglones nuevos · " + resultado.repetidas + " ya importados · "
         + resultado.articulos_nuevos + " artículos nuevos · " + resultado.precios_actualizados + " precios actualizados · "
@@ -214,9 +230,9 @@ function ultimosPreciosCaja(filas, decisiones) {
       if (!respuesta.ok) throw new Error(resultado.detail || "No se pudo leer el archivo.");
       datos = resultado;
       archivoActual = archivo;
-      productos = new Map(datos.productos.map((p) => [p.id, p]));
-      nombres = new Map(datos.productos.map((p) => [p.id, p.nombre + " · " + (p.unidad || "sin unidad") + " · #" + p.id]));
-      $("catalogo-productos").replaceChildren(...[...nombres.values()].map((nombre) => new Option(nombre)));
+      productos = new Map();
+      nombres = new Map();
+      sumarCatalogo(datos.productos);
       editor.elements.proveedor.replaceChildren(new Option("Elegí un proveedor", ""),
         ...datos.proveedores.map((p) => new Option(p.nombre, p.id)));
       decisiones.clear();

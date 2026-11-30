@@ -92,7 +92,7 @@ def guardar(conectar, filas, decisiones, archivo, usuario_id):
     if len(set(ids)) != len(ids) or any(id_ not in por_id for id_ in ids):
         raise ValueError("Las filas seleccionadas no coinciden con el Excel.")
     resultado = dict(importadas=0, repetidas=0, articulos_nuevos=0, precios_actualizados=0,
-                     precios_conservados=0, empates=0, sin_precio=0)
+                     precios_conservados=0, empates=0, sin_precio=0, catalogo_nuevo=[])
     with closing(conectar()) as db, db, db.cursor(cursor_factory=RealDictCursor) as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext('100t-importar-compras-caja'))")
         productos = {}
@@ -117,6 +117,9 @@ def guardar(conectar, filas, decisiones, archivo, usuario_id):
                     or (d.unidad and unidad_clave(existente["unidad"]) != unidad_clave(d.unidad))):
                     raise ValueError(f"ID Caja {d.id_caja} ya guardado con otros datos. Revisá el renglón antes de continuar.")
                 resultado["repetidas"] += 1
+                if d.nuevo_nombre:
+                    resultado["catalogo_nuevo"].append(dict(id=existente["producto_id"],
+                        nombre=existente["producto_nombre"], unidad=existente["unidad"]))
                 continue
             try:
                 es_compra = fila["tipo"] in COMPRAS
@@ -151,6 +154,8 @@ def guardar(conectar, filas, decisiones, archivo, usuario_id):
             except ValueError as error:
                 raise ValueError(f"ID Caja {d.id_caja}. {error}") from error
         resultado["articulos_nuevos"] = sum(p["nuevo_lote"] for p in productos.values())
+        resultado["catalogo_nuevo"].extend({k: p[k] for k in ("id", "nombre", "unidad")}
+                                         for p in productos.values() if p["nuevo_lote"])
         for producto_id in sorted(afectados):
             cursor.execute("SELECT id FROM productos WHERE id = %s FOR UPDATE", (producto_id,))
             resultado[actualizar_precio(cursor, producto_id)] += 1

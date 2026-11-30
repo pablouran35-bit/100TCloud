@@ -1,4 +1,4 @@
-const CACHE_NAME = "100tcompras-shell-caja-v1";
+const CACHE_NAME = "100tcompras-shell-caja-v2";
 const APP_FILES = [
   "/app/importar_compras.html",
   "/app/importar_compras.js",
