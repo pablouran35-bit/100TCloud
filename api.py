@@ -38,7 +38,7 @@ DURACION_SESION_HORAS = 12
 
 app = FastAPI(
     title="100TCloud",
-    version="1.0.8"
+    version="1.0.9"
 )
 
 

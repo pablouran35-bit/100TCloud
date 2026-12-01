@@ -468,47 +468,10 @@ function mostrarPlanillas() {
   }
 
 
-  encontradas.forEach((planilla) => {
-
-    const boton =
-      document.createElement("button");
-
-    boton.type = "button";
-    boton.className = "item";
-
-
-    const nombre =
-      document.createElement("strong");
-
-    nombre.textContent =
-      `Planilla N.º ${planilla.id} · ${planilla.obra}`;
-
-
-    const detalle =
-      document.createElement("small");
-
-    detalle.textContent =
-      `${fechaLegible(planilla.fecha_compra)} · ${planilla.solicitudes} solicitudes por resolver`;
-
-
-    boton.append(
-      nombre,
-      detalle
-    );
-
-
-    boton.addEventListener(
-      "click",
-      () => abrirPlanilla(planilla.id)
-    );
-
-
-    listaPlanillas.appendChild(
-      boton
-    );
-
-  });
-
+  tabla100t.mostrar(listaPlanillas, ["Planilla", "Obra", "Fecha", "Solicitudes", "Acciones"], encontradas, p => [
+    p.id, p.obra, {texto: fechaLegible(p.fecha_compra), orden: p.fecha_compra}, p.solicitudes,
+    tabla100t.accion("Abrir", () => abrirPlanilla(p.id))
+  ]);
 }
 
 
@@ -591,71 +554,22 @@ function mostrarSolicitudes() {
   }
 
 
-  pendientes.forEach(
-    (solicitud) => {
-
-      const boton =
-        document.createElement("button");
-
-      boton.type = "button";
-      boton.className = "item";
-
-
-      const titulo =
-        document.createElement("strong");
-
-      titulo.textContent =
-        `${solicitud.cantidad} — ${solicitud.producto}`;
-
-
-      const proveedor =
-        document.createElement("small");
-
-      proveedor.textContent =
-        solicitud.proveedor
-          ? `Proveedor: ${solicitud.proveedor}`
-          : "Sin proveedor asignado";
-
-
-      const estado =
-        document.createElement("span");
-
-      estado.className = "estado";
-
-      estado.dataset.estado =
-        solicitud.estado;
-
-      estado.textContent =
-        solicitud.estado;
-
-
-      boton.append(
-        titulo,
-        proveedor,
-        estado
-      );
-
-
-      boton.addEventListener(
-        "click",
-        () => abrirSolicitud(solicitud)
-      );
-
-
-      const fila=document.createElement('div');fila.className='fila-seleccion-compra';
-      const etiqueta=document.createElement('label');
-      const casilla=document.createElement('input');casilla.type='checkbox';casilla.value=solicitud.id;
-      casilla.setAttribute('aria-label',`Seleccionar ${solicitud.cantidad} de ${solicitud.producto}`);
-      casilla.addEventListener('change',()=>{if(casilla.checked)seleccionCompras.add(solicitud.id);else seleccionCompras.delete(solicitud.id);actualizarSeleccionCompras();});
-      if (solicitudPendienteDeDecision(solicitud)) {
-        etiqueta.append(casilla);
-      }
-      fila.append(etiqueta, boton);
-      listaSolicitudes.append(fila);
-
-    }
-  );
-
+  tabla100t.mostrar(listaSolicitudes,
+    ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Estado", "Proveedor", "Selección", "Acciones"],
+    pendientes, s => {
+      const casilla = document.createElement("input");
+      casilla.type = "checkbox";
+      casilla.value = s.id;
+      casilla.checked = seleccionCompras.has(s.id);
+      casilla.setAttribute("aria-label", `Seleccionar ${s.producto}`);
+      casilla.addEventListener("change", () => {
+        if (casilla.checked) seleccionCompras.add(s.id); else seleccionCompras.delete(s.id);
+        actualizarSeleccionCompras();
+      });
+      return [{texto: fechaLegible(planillaActual.fecha_compra), orden: planillaActual.fecha_compra},
+        Number(s.cantidad), s.producto, planillaActual.obra, s.observaciones, s.estado, s.proveedor,
+        solicitudPendienteDeDecision(s) ? casilla : "", tabla100t.accion("Gestionar", boton => abrirSolicitud(s, boton))];
+    });
 }
 
 
@@ -793,155 +707,24 @@ function mostrarDiaCompras() {
   }
 
 
-  /*
-   * Agrupamos las solicitudes por obra.
-   */
-
-  const grupos =
-    new Map();
-
-
-  solicitudes.forEach(
-    (solicitud) => {
-
-      const obra =
-        solicitud.obra ||
-        "Obra sin nombre";
-
-
-      if (!grupos.has(obra)) {
-
-        grupos.set(
-          obra,
-          []
-        );
-
-      }
-
-
-      grupos
-        .get(obra)
-        .push(solicitud);
-
-    }
-  );
-
-
-  /*
-   * Mostramos cada obra y debajo
-   * sus solicitudes en formato compacto.
-   */
-
-  grupos.forEach(
-    (solicitudesObra, obra) => {
-
-      const grupo =
-        document.createElement("div");
-
-      grupo.className =
-        "grupo-obra";
-
-
-      const tituloObra =
-        document.createElement("h3");
-
-      tituloObra.className =
-        "titulo-obra";
-
-      tituloObra.textContent =
-        obra;
-
-
-      grupo.appendChild(
-        tituloObra
-      );
-
-
-      solicitudesObra.forEach(
-        (solicitud) => {
-
-          const fila =
-            document.createElement("div");
-
-          fila.className =
-            "fila-dia-compras";
-
-
-          /*
-           * Cantidad
-           */
-
-          const cantidad =
-            document.createElement("span");
-
-          cantidad.className =
-            "cantidad";
-
-          cantidad.textContent =
-            solicitud.cantidad;
-
-
-          /*
-           * Producto
-           */
-
-          const producto =
-            document.createElement("span");
-
-          producto.className =
-            "producto";
-
-          producto.textContent =
-            solicitud.producto ||
-            "Sin producto";
-
-
-          /*
-           * Estado
-           */
-
-          const estado =
-            document.createElement("span");
-
-          estado.className =
-            "estado";
-
-          estado.dataset.estado =
-            solicitud.estado;
-
-          estado.textContent =
-            solicitud.estado ||
-            "SIN ESTADO";
-
-
-          /*
-           * Una sola línea:
-           *
-           * 10 × Cemento                  PENDIENTE
-           */
-
-          fila.append(
-            cantidad,
-            producto,
-            estado
-          );
-
-
-          grupo.appendChild(
-            fila
-          );
-
+  tabla100t.mostrar(listaDiaCompras,
+    ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Estado", "Proveedor", "Área", "Planilla", "Último cambio", "Acciones"],
+    solicitudes, s => [
+      {texto: fechaLegible(s.fecha_planilla), orden: s.fecha_planilla}, Number(s.cantidad), s.producto, s.obra,
+      s.observaciones, s.estado, s.proveedor, s.area, s.planilla_id,
+      {texto: s.ultima_modificacion, orden: s.ultima_modificacion_orden},
+      ["ENTREGADO", "COMPRADO Y RETIRADO"].includes(s.estado) ? "" : tabla100t.accion("Gestionar", async boton => {
+        try {
+          const planilla = await llamarApi(`/compras/planillas/${s.planilla_id}`);
+          const solicitud = planilla.solicitudes.find(item => String(item.id) === String(s.id));
+          if (!solicitud) throw new Error("La solicitud ya no está disponible para gestionar.");
+          planillaActual = planilla;
+          abrirSolicitud(solicitud, boton);
+        } catch (error) {
+          mensaje("mensaje-dia-compras", error.message, true);
         }
-      );
-
-
-      listaDiaCompras.appendChild(
-        grupo
-      );
-
-    }
-  );
-
+      })
+    ]);
 }
 
 
@@ -1032,7 +815,7 @@ function mostrarHistorial(
    GESTIÓN DE SOLICITUD
    ========================================================== */
 
-function abrirSolicitud(solicitud) {
+function abrirSolicitud(solicitud, boton) {
   prepararCompraParcial(solicitud);
   cargarPrecioReal(solicitud.id);
 
@@ -1128,7 +911,7 @@ function abrirSolicitud(solicitud) {
   let fotos=document.getElementById('fotos-referencia-compra');
   if(!fotos){fotos=document.createElement('a');fotos.id='fotos-referencia-compra';fotos.textContent='Ver fotos de referencia del pedido';dialogoSolicitud.append(fotos);}
   fotos.href='/app/fotos_solicitud.html?solicitud='+encodeURIComponent(solicitud.id)+'&volver=compras';
-  dialogoSolicitud.showModal();
+  tabla100t.editar(dialogoSolicitud, boton);
 
 }
 

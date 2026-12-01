@@ -50,25 +50,11 @@ function mostrarPlanillas() {
     listaPlanillas.textContent = "No hay solicitudes compradas disponibles para entregar.";
     return;
   }
-  planillas.forEach((planilla) => {
-    const boton = document.createElement("button");
-    boton.type = "button";
-    boton.className = "item";
-    const titulo = document.createElement("strong");
-    titulo.textContent = `Planilla N.º ${planilla.id} · ${planilla.obra}`;
-    const datos = document.createElement("small");
-    datos.textContent = `${fechaLegible(planilla.fecha_compra)} · ${planilla.disponibles} solicitudes pendientes de entrega`;
-    boton.append(titulo, datos);
-    boton.addEventListener("click", () => abrirPlanilla(planilla.id));
-    const fotos = document.createElement("button");
-    fotos.type = "button";
-    fotos.className = "secundario";
-    fotos.textContent = "Sacar / agregar fotos";
-    fotos.addEventListener("click", () => abrirFotosPlanilla(planilla.id));
-    const grupo = document.createElement("div");
-    grupo.className = "bloque";
-    grupo.append(boton, fotos);
-    listaPlanillas.appendChild(grupo);
+  tabla100t.mostrar(listaPlanillas, ["Planilla", "Obra", "Fecha", "Pendientes", "Acciones"], planillas, p => {
+    const botones = document.createElement("div");
+    botones.append(tabla100t.accion("Abrir", () => abrirPlanilla(p.id)),
+      tabla100t.accion("Fotos", () => abrirFotosPlanilla(p.id)));
+    return [p.id, p.obra, {texto: fechaLegible(p.fecha_compra), orden: p.fecha_compra}, p.disponibles, botones];
   });
 }
 
@@ -107,44 +93,26 @@ function mostrarSolicitudes() {
     actualizarSeleccion();
     return;
   }
-  planillaActual.solicitudes.forEach((solicitud) => {
-    const fila = document.createElement("div");
-    fila.className = "fila-solicitud";
-    const etiqueta = document.createElement("label");
-    etiqueta.className = "solicitud-entrega";
+  tabla100t.mostrar(listaSolicitudes, ["Selección", "Obra", "Detalle", "Área", "Estado", "Observaciones", "Solicitado",
+    "Disponible", "Entregado", "Pendiente", "Cantidad a entregar", "Acciones"], planillaActual.solicitudes, s => {
     const casilla = document.createElement("input");
     casilla.type = "checkbox";
-    casilla.value = solicitud.id;
-    casilla.disabled = Number(solicitud.disponible ?? solicitud.cantidad) <= 0;
+    casilla.value = s.id;
+    casilla.disabled = Number(s.disponible ?? s.cantidad) <= 0;
+    casilla.setAttribute("aria-label", `Seleccionar ${s.producto}`);
     casilla.addEventListener("change", actualizarSeleccion);
-    const contenido = document.createElement("span");
-    const nombre = document.createElement("strong");
-    nombre.textContent = `${solicitud.cantidad} — ${solicitud.producto}`;
-    const cantidadEntrega = document.createElement("input");
-    cantidadEntrega.type = "text";
-    cantidadEntrega.inputMode = "decimal";
-    cantidadEntrega.className = "cantidad-entrega";
-    cantidadEntrega.dataset.solicitud = solicitud.id;
-    cantidadEntrega.value = solicitud.disponible ?? solicitud.cantidad;
-    cantidadEntrega.disabled = casilla.disabled;
-    cantidadEntrega.setAttribute("aria-label", `Cantidad a entregar de ${solicitud.producto}`);
-    const estado = document.createElement("small");
-    estado.textContent = `${solicitud.estado}${solicitud.area ? ` · Área ${solicitud.area_id}: ${solicitud.area}` : ""}`;
-    const observaciones = document.createElement("small");
-    observaciones.textContent = solicitud.observaciones ? `Observaciones: ${solicitud.observaciones}` : "Sin observaciones";
-    const saldo = document.createElement("small");
-    saldo.textContent = `Disponible: ${solicitud.disponible ?? solicitud.cantidad} · Entregado: ${solicitud.entregada ?? 0} · Pendiente en obra: ${solicitud.pendiente_obra ?? solicitud.cantidad}`;
-    contenido.append(nombre, estado, saldo, observaciones);
-    etiqueta.append(casilla, contenido);
-    const verHistorial = document.createElement("button");
-    verHistorial.type = "button";
-    verHistorial.className = "secundario";
-    verHistorial.textContent = "Historial";
-    verHistorial.addEventListener("click", () => abrirHistorial(solicitud));
-    const etiquetaCantidad = document.createElement("label");
-    etiquetaCantidad.append("Cantidad a entregar ", cantidadEntrega);
-    fila.append(etiqueta, etiquetaCantidad, verHistorial);
-    listaSolicitudes.appendChild(fila);
+    const cantidad = document.createElement("input");
+    cantidad.type = "text";
+    cantidad.inputMode = "decimal";
+    cantidad.className = "cantidad-entrega";
+    cantidad.dataset.solicitud = s.id;
+    cantidad.value = s.disponible ?? s.cantidad;
+    cantidad.dataset.orden = cantidad.value;
+    cantidad.disabled = casilla.disabled;
+    cantidad.setAttribute("aria-label", `Cantidad a entregar de ${s.producto}`);
+    return [casilla, planillaActual.obra, s.producto, s.area, s.estado, s.observaciones, Number(s.cantidad),
+      Number(s.disponible ?? s.cantidad), Number(s.entregada ?? 0), Number(s.pendiente_obra ?? s.cantidad), cantidad,
+      tabla100t.accion("Historial", () => abrirHistorial(s))];
   });
   actualizarSeleccion();
 }

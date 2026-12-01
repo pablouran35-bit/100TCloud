@@ -161,7 +161,8 @@ def listar_solicitudes_dia_compras():
                     o.nombre,
                     s.estado,
                     p.fecha_compra,
-                    um.ultima_fecha
+                    um.ultima_fecha,
+                    s.observaciones, pv.nombre, a.nombre
 
                 FROM planilla_solicitudes AS ps
 
@@ -177,6 +178,8 @@ def listar_solicitudes_dia_compras():
                 JOIN productos AS pr
                     ON pr.id = s.producto_id
 
+                LEFT JOIN proveedores pv ON pv.id = s.proveedor_id
+                LEFT JOIN areas a ON a.id = s.area_id
                 LEFT JOIN ultima_modificacion AS um
                     ON um.solicitud_id = s.id
 
@@ -251,6 +254,10 @@ def listar_solicitudes_dia_compras():
                     ),
                     "ultima_modificacion":
                         _fecha_hora_texto(fila[7]),
+                    "ultima_modificacion_orden": fila[7].isoformat() if fila[7] else "",
+                    "observaciones": fila[8] or "",
+                    "proveedor": fila[9] or "",
+                    "area": fila[10] or "",
                 }
                 for fila in cursor.fetchall()
             ]

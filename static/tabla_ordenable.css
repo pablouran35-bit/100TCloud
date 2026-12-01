@@ -1,0 +1,10 @@
+.tabla-100t-marco { max-width: 100%; overflow: auto; }
+.tabla-100t { border-spacing: 0; width: 100%; min-width: 43rem; font-size: .88rem; }
+.tabla-100t td, .tabla-100t th { text-align: left; vertical-align: middle; padding: .45rem .55rem; border-bottom: 1px solid #dbe4ed; }
+.tabla-100t th { background: #eaf1f8; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.tabla-100t th button { background: transparent; color: #223c61; border: 0; padding: .2rem; font: inherit; font-weight: 700; cursor: pointer; }
+.tabla-100t th[aria-sort="ascending"] button::after { content: " ▲"; }
+.tabla-100t th[aria-sort="descending"] button::after { content: " ▼"; }
+.tabla-100t td input.cantidad-entrega { width: 6rem; }
+.tabla-100t tbody tr:nth-child(even) { background: #f5f8fb; }
+.tabla-100t .editor-tabla-100t { position: static; box-sizing: border-box; width: min(38rem, 85vw); max-height: none; margin: .25rem 0; }

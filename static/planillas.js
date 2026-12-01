@@ -41,7 +41,9 @@ function limpiarMensaje(id) {
 }
 
 function fechaLegible(valor) {
-  const fecha = new Date(`${valor}T12:00:00`);
+  if (!valor) return "";
+  const fecha = new Date(`${String(valor).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(fecha.getTime())) return String(valor);
   return new Intl.DateTimeFormat("es-AR", {
     weekday: "long",
     day: "numeric",
@@ -320,30 +322,10 @@ function mostrarPlanillas() {
     return;
   }
 
-  encontradas.forEach((planilla) => {
-    const boton = document.createElement("button");
-    boton.type = "button";
-    boton.className = "item-planilla";
-
-    const titulo = document.createElement("strong");
-    titulo.textContent =
-      `Planilla N.º ${planilla.id} · ${planilla.obra}`;
-
-    const datos = document.createElement("small");
-    datos.textContent =
-      `${fechaLegible(planilla.fecha_compra)} · ` +
-      `${planilla.pendientes} pendientes` +
-      `${planilla.solicitantes ? ` · ${planilla.solicitantes}` : ""}`;
-
-    boton.append(titulo, datos);
-
-    boton.addEventListener("click", async () => {
-      pantallaAnteriorDetalle = "pantalla-existente";
-      await abrirPlanilla(planilla.id);
-    });
-
-    lista.appendChild(boton);
-  });
+  tabla100t.mostrar(lista, ["Planilla", "Obra", "Fecha", "Pendientes", "Solicitantes", "Acciones"], encontradas, p => [
+    p.id, p.obra, {texto: fechaLegible(p.fecha_compra), orden: p.fecha_compra}, p.pendientes, p.solicitantes,
+    tabla100t.accion("Abrir", () => { pantallaAnteriorDetalle = "pantalla-existente"; abrirPlanilla(p.id); })
+  ]);
 }
 
 document.getElementById("buscar-planilla").addEventListener("input", mostrarPlanillas);
@@ -388,23 +370,12 @@ function mostrarDetallePlanilla() {
     return;
   }
 
-  planillaActual.solicitudes.forEach((solicitud) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "item-solicitud";
-    item.textContent = `${solicitud.cantidad} — ${solicitud.producto}`;
-
-    item.setAttribute(
-      "aria-label",
-      `Ver ${solicitud.cantidad} de ${solicitud.producto}`
-    );
-
-    item.addEventListener("click", () => {
-      abrirDetalleSolicitud(solicitud);
-    });
-
-    lista.appendChild(item);
-  });
+  tabla100t.mostrar(lista, ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Área", "Estado", "Solicitante", "Acciones"],
+    planillaActual.solicitudes, s => [
+      {texto: fechaLegible(s.fecha_solicitud || planillaActual.fecha_compra), orden: s.fecha_solicitud || planillaActual.fecha_compra},
+      Number(s.cantidad), s.producto, planillaActual.obra, s.observaciones, s.area || s.area_id, s.estado, s.persona,
+      tabla100t.accion(editable ? "Ver / editar" : "Ver", boton => abrirDetalleSolicitud(s, boton))
+    ]);
 }
 
 const dialogoSolicitud = document.getElementById("dialogo-solicitud");
@@ -412,7 +383,7 @@ const vistaSolicitud = document.getElementById("vista-solicitud");
 const formularioEditarSolicitud =
   document.getElementById("formulario-editar-solicitud");
 
-function abrirDetalleSolicitud(solicitud) {
+function abrirDetalleSolicitud(solicitud, boton) {
   solicitudSeleccionada = solicitud;
   document.getElementById('fotos-solicitud-existente').href='/app/fotos_solicitud.html?solicitud='+encodeURIComponent(solicitud.id)+'&planilla='+encodeURIComponent(planillaActual.id);
 
@@ -446,9 +417,7 @@ function abrirDetalleSolicitud(solicitud) {
   vistaSolicitud.hidden = false;
   formularioEditarSolicitud.hidden = true;
 
-  if (!dialogoSolicitud.open) {
-    dialogoSolicitud.showModal();
-  }
+  tabla100t.editar(dialogoSolicitud, boton);
 }
 
 function mostrarEdicionSolicitud() {
