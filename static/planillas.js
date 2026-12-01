@@ -363,19 +363,16 @@ function mostrarDetallePlanilla() {
   document.getElementById("bloque-agregar-solicitud").hidden = !editable;
 
   const lista = document.getElementById("lista-solicitudes");
-  lista.replaceChildren();
-
-  if (planillaActual.solicitudes.length === 0) {
-    lista.textContent = "Todavía no hay solicitudes en esta planilla.";
-    return;
-  }
-
+  const entrada = document.getElementById("fila-carga-solicitud");
+  entrada.hidden = !editable;
+  document.getElementById("fecha-fila-carga").textContent = fechaLegible(planillaActual.fecha_compra);
+  document.getElementById("obra-fila-carga").textContent = planillaActual.obra;
   tabla100t.mostrar(lista, ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Área", "Estado", "Solicitante", "Acciones"],
     planillaActual.solicitudes, s => [
       {texto: fechaLegible(s.fecha_solicitud || planillaActual.fecha_compra), orden: s.fecha_solicitud || planillaActual.fecha_compra},
       Number(s.cantidad), s.producto, planillaActual.obra, s.observaciones, s.area || s.area_id, s.estado, s.persona,
       tabla100t.accion(editable ? "Ver / editar" : "Ver", boton => abrirDetalleSolicitud(s, boton))
-    ]);
+    ], "Obra", entrada);
 }
 
 const dialogoSolicitud = document.getElementById("dialogo-solicitud");
@@ -647,7 +644,7 @@ document.getElementById("formulario-solicitud").addEventListener(
     }
 
     const boton = document.getElementById("boton-agregar-solicitud");
-    const botonesGuardar=[...evento.target.querySelectorAll('button[type="submit"]')];
+    const botonesGuardar = Array.from(evento.target.elements).filter(elemento => elemento.type === "submit");
     botonesGuardar.forEach(b=>b.disabled=true);
     boton.disabled = true;
     boton.textContent = "Guardando...";
@@ -693,7 +690,7 @@ document.getElementById("formulario-solicitud").addEventListener(
       mostrarError("mensaje-solicitud", error.message);
     } finally {
       boton.disabled = false;
-      boton.textContent = "Agregar solicitud";
+      boton.textContent = "Agregar";
       botonesGuardar.forEach(b=>b.disabled=false);
     }
   }

@@ -11,3 +11,7 @@
 .tabla-100t td select { min-width: 10rem; font-size: inherit; }
 .tabla-100t td textarea { width: 12rem; font-size: inherit; }
 .tabla-100t td [role="status"] { display: block; min-width: 7rem; }
+.tabla-100t .fila-carga-planilla td { background: #eef7ff; vertical-align: top; }
+.fila-carga-planilla input[type="number"] { min-width: 5.5rem; }
+.fila-carga-planilla input[type="search"], .fila-carga-planilla select { min-width: 10rem; }
+.fila-carga-planilla td:last-child { min-width: 10rem; }

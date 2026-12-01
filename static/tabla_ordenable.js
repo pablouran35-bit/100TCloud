@@ -15,7 +15,7 @@
     boton.addEventListener("click", () => ejecutar(boton));
     return boton;
   }
-  function mostrar(destino, campos, datos, valores, inicial = "Obra") {
+  function mostrar(destino, campos, datos, valores, inicial = "Obra", entrada = null) {
     editores.get(destino)?.cerrar();
     destino.replaceChildren();
     const marco = nodo("div", destino);
@@ -26,6 +26,7 @@
     tabla.className = "tabla-100t";
     const cabecera = nodo("tr", nodo("thead", tabla));
     const cuerpo = nodo("tbody", tabla);
+    if (entrada) cuerpo.append(entrada);
     const orden = preferencias.get(destino) || { indice: Math.max(0, campos.indexOf(inicial)), sentido: 1 };
     preferencias.set(destino, orden);
     const filas = datos.map((dato) => {

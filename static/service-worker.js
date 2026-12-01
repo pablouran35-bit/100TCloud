@@ -1,4 +1,4 @@
-const CACHE_NAME = "100tcompras-shell-editar-filas";
+const CACHE_NAME = "100tcompras-shell-carga-tabla";
 const APP_FILES = [
   "/app/tabla_ordenable.js",
   "/app/tabla_ordenable.css",
@@ -7,7 +7,9 @@ const APP_FILES = [
   "/app/tabla_ordenable.js?v=tablas2",
   "/app/tabla_ordenable.css?v=tablas2",
   "/app/compras.js?v=editar-filas",
-  "/app/planillas.js?v=tablas2",
+  "/app/planillas.js?v=carga-tabla",
+  "/app/tabla_ordenable.js?v=carga-tabla",
+  "/app/tabla_ordenable.css?v=carga-tabla",
   "/app/entregas.js?v=tablas2",
   "/app/importar_compras.html",
   "/app/importar_compras.js",

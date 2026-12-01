@@ -43,9 +43,9 @@
     .fecha strong { display: block; margin-top: 4px; }
     @media (max-width: 430px) { body { display: block; background: #f8f9fb; } main { width: 100%; height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; box-shadow: none; } }
   </style>
-  <script src="/app/tabla_ordenable.js?v=tablas2" defer></script>
-<script src="/app/planillas.js?v=tablas2" defer></script>
-  <link rel="stylesheet" href="/app/tabla_ordenable.css?v=tablas2">
+  <script src="/app/tabla_ordenable.js?v=carga-tabla" defer></script>
+<script src="/app/planillas.js?v=carga-tabla" defer></script>
+  <link rel="stylesheet" href="/app/tabla_ordenable.css?v=carga-tabla">
 </head>
 <body>
   <main>
@@ -103,19 +103,23 @@
         <div id="lista-solicitudes" class="lista-scroll"></div>
       </div>
       <section id="bloque-agregar-solicitud" class="bloque">
-        <h2>Nueva solicitud</h2>
-        <form id="formulario-solicitud">
-          <label for="buscar-articulo">Artículo</label>
-          <input id="buscar-articulo" type="search" placeholder="Escribí para filtrar" autocomplete="off">
-          <select id="articulo-solicitud" required></select>
-          <label for="cantidad-solicitud">Cantidad</label>
-          <input id="cantidad-solicitud" type="number" min="0.01" step="any" required>
-          <label for="area-solicitud">Área</label>
-          <select id="area-solicitud" required></select>
-          <label for="observaciones-solicitud">Observaciones</label>
-          <textarea id="observaciones-solicitud" maxlength="1000" placeholder="Detalles del pedido"></textarea>
-          <div class="botones"><button id="boton-agregar-solicitud" type="submit">Agregar solicitud</button><button type="submit" name="con-fotos" value="si">Agregar solicitud y fotos</button></div>
-        </form>
+        <form id="formulario-solicitud"></form>
+        <table hidden><tbody><tr id="fila-carga-solicitud" class="fila-carga-planilla">
+          <td id="fecha-fila-carga"></td>
+          <td><input id="cantidad-solicitud" form="formulario-solicitud" aria-label="Cantidad" type="number" min="0.01" step="any" required></td>
+          <td>
+            <input id="buscar-articulo" form="formulario-solicitud" aria-label="Buscar artículo" type="search" placeholder="Filtrar artículos" autocomplete="off">
+            <select id="articulo-solicitud" form="formulario-solicitud" aria-label="Artículo" required></select>
+          </td>
+          <td id="obra-fila-carga"></td>
+          <td><textarea id="observaciones-solicitud" form="formulario-solicitud" aria-label="Observaciones" maxlength="1000" placeholder="Detalles del pedido"></textarea></td>
+          <td><select id="area-solicitud" form="formulario-solicitud" aria-label="Área" required></select></td>
+          <td>Nueva solicitud</td><td></td>
+          <td>
+            <button id="boton-agregar-solicitud" form="formulario-solicitud" type="submit">Agregar</button>
+            <button form="formulario-solicitud" type="submit" name="con-fotos" value="si">Agregar y sacar fotos</button>
+          </td>
+        </tr></tbody></table>
         <p id="mensaje-solicitud" class="mensaje" role="status"></p>
       </section>
     </section>
