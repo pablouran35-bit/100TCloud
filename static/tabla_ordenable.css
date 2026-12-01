@@ -8,3 +8,6 @@
 .tabla-100t td input.cantidad-entrega { width: 6rem; }
 .tabla-100t tbody tr:nth-child(even) { background: #f5f8fb; }
 .tabla-100t .editor-tabla-100t { position: static; box-sizing: border-box; width: min(38rem, 85vw); max-height: none; margin: .25rem 0; }
+.tabla-100t td select { min-width: 10rem; font-size: inherit; }
+.tabla-100t td textarea { width: 12rem; font-size: inherit; }
+.tabla-100t td [role="status"] { display: block; min-width: 7rem; }

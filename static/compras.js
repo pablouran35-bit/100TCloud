@@ -389,100 +389,119 @@ if (pestanaDiaCompras) {
    SOLICITUDES / PLANILLAS
    ========================================================== */
 
+const borradoresCompras = new Map();
+
 async function cargarPlanillas() {
-
-  listaPlanillas.textContent =
-    "Cargando planillas...";
-
-
   try {
-
-    planillas =
-      await llamarApi(
-        "/compras/planillas"
-      );
-
+    planillas = await llamarApi("/compras/solicitudes-por-planilla");
     mostrarPlanillas();
-
   } catch (error) {
-
-    listaPlanillas.replaceChildren();
-
-    mensaje(
-      "mensaje-planillas-compra",
-      error.message,
-      true
-    );
-
+    mensaje("mensaje-planillas-compra", error.message, true);
   }
 }
-
 
 function mostrarPlanillas() {
-
-  listaPlanillas.replaceChildren();
-
-  mensaje(
-    "mensaje-planillas-compra",
-    ""
-  );
-
-
-  const buscar =
-    normalizar(
-      document
-        .getElementById(
-          "buscar-planilla-compra"
-        )
-        .value
-        .trim()
-    );
-
-
-  const encontradas =
-    planillas.filter(
-      (planilla) =>
-        normalizar(
-          `${planilla.id} ${planilla.obra}`
-        ).includes(buscar)
-    );
-
-
-  document.getElementById(
-    "cantidad-planillas-compra"
-  ).textContent =
-    encontradas.length === 1
-      ? "1 planilla"
-      : `${encontradas.length} planillas`;
-
-
+  const buscar = normalizar(document.getElementById("buscar-planilla-compra").value.trim());
+  const encontradas = planillas.filter(s => normalizar(
+    [s.planilla_id, s.obra, s.producto, s.proveedor, s.estado, s.observaciones].filter(Boolean).join(" ")
+  ).includes(buscar));
+  document.getElementById("cantidad-planillas-compra").textContent =
+    encontradas.length === 1 ? "1 solicitud" : `${encontradas.length} solicitudes`;
   if (!encontradas.length) {
-
-    listaPlanillas.textContent =
-      planillas.length
-        ? "No hay coincidencias."
-        : "No hay planillas con solicitudes por resolver.";
-
+    listaPlanillas.textContent = buscar ? "No hay coincidencias." : "No hay solicitudes para gestionar.";
     return;
-
   }
-
-
-  tabla100t.mostrar(listaPlanillas, ["Planilla", "Obra", "Fecha", "Solicitudes", "Acciones"], encontradas, p => [
-    p.id, p.obra, {texto: fechaLegible(p.fecha_compra), orden: p.fecha_compra}, p.solicitudes,
-    tabla100t.accion("Abrir", () => abrirPlanilla(p.id))
-  ]);
+  tabla100t.mostrar(listaPlanillas, ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones",
+    "Estado", "Proveedor", "Área", "Planilla", "Retirado", "Entregado", "Acciones"], encontradas, filaCompraEditable);
 }
 
+function filaCompraEditable(s) {
+  const actual = { estado: s.estado || "", proveedor_id: s.proveedor_id ?? null, observaciones: s.observaciones ?? null };
+  const puedeEditar = !s.seguimiento && Boolean(estadosSolicitud.length);
+  const acciones = document.createElement("div");
+  const aviso = document.createElement("small");
+  aviso.setAttribute("role", "status");
+  const planilla = tabla100t.accion(String(s.planilla_id), () => abrirPlanilla(s.planilla_id));
+  planilla.dataset.orden = s.planilla_id;
+  const otros = tabla100t.accion("Más acciones", async boton => {
+    try {
+      const nueva = await llamarApi(`/compras/planillas/${s.planilla_id}`);
+      const solicitud = nueva.solicitudes.find(item => String(item.id) === String(s.id));
+      if (!solicitud) throw new Error("La solicitud ya no está disponible para gestionar.");
+      planillaActual = nueva;
+      abrirSolicitud(solicitud, boton);
+    } catch (error) { aviso.textContent = error.message; }
+  });
+  let estado = s.estado || "Pendiente de compra";
+  let proveedor = s.proveedor || "";
+  let observaciones = s.observaciones || "";
+  if (puedeEditar) {
+    const borrador = borradoresCompras.get(s.id);
+    const previo = borrador?.anterior || actual;
+    estado = document.createElement("select");
+    proveedor = document.createElement("select");
+    observaciones = document.createElement("textarea");
+    estado.setAttribute("aria-label", "Estado de " + s.producto);
+    proveedor.setAttribute("aria-label", "Proveedor de " + s.producto);
+    observaciones.setAttribute("aria-label", "Observaciones de " + s.producto);
+    observaciones.maxLength = 4000;
+    observaciones.rows = 2;
+    estado.add(new Option("Elegí estado", ""));
+    for (const e of estadosSolicitud) estado.add(new Option(e, e));
+    if (previo.estado && !estadosSolicitud.includes(previo.estado)) estado.add(new Option(previo.estado, previo.estado));
+    proveedor.add(new Option("Sin proveedor", ""));
+    for (const p of proveedores) proveedor.add(new Option(p.nombre, p.id));
+    if (previo.proveedor_id && !proveedores.some(p => p.id === previo.proveedor_id)) {
+      proveedor.add(new Option(s.proveedor || "Proveedor inactivo", previo.proveedor_id));
+    }
+    estado.value = borrador?.estado ?? (previo.estado || "PENDIENTE DE COMPRA");
+    proveedor.value = borrador?.proveedor ?? (previo.proveedor_id || "");
+    observaciones.value = borrador?.observaciones ?? (previo.observaciones || "");
+    const guardar = tabla100t.accion("Guardar", async () => {
+      if (!estadosSolicitud.includes(estado.value)) {
+        aviso.textContent = "Elegí un estado válido.";
+        return;
+      }
+      guardar.disabled = estado.disabled = proveedor.disabled = observaciones.disabled = true;
+      try {
+        const resultado = await llamarApi(`/compras/planillas/${s.planilla_id}/solicitudes/${s.id}`, {
+          method: "PUT",
+          body: JSON.stringify({estado: estado.value, proveedor_id: proveedor.value ? Number(proveedor.value) : null,
+            observaciones: observaciones.value.trim() || null, anterior: previo})
+        });
+        borradoresCompras.delete(s.id);
+        await Promise.all([cargarPlanillas(), cargarDiaCompras()]);
+        mensaje("mensaje-planillas-compra", resultado.mensaje || "Solicitud guardada.");
+      } catch (error) {
+        aviso.textContent = error.message;
+        estado.disabled = proveedor.disabled = observaciones.disabled = guardar.disabled = false;
+      }
+    });
+    guardar.disabled = !borrador;
+    const editar = () => {
+      borradoresCompras.set(s.id, { anterior: previo, estado: estado.value, proveedor: proveedor.value,
+        observaciones: observaciones.value });
+      guardar.disabled = false;
+      aviso.textContent = "";
+    };
+    estado.addEventListener("change", editar);
+    proveedor.addEventListener("change", editar);
+    observaciones.addEventListener("input", editar);
+    const descartar = tabla100t.accion("Descartar cambios", () => {
+      borradoresCompras.delete(s.id);
+      cargarPlanillas();
+    });
+    descartar.hidden = !borrador;
+    for (const campo of [estado, proveedor, observaciones]) campo.addEventListener("input", () => { descartar.hidden = false; });
+    acciones.append(guardar, descartar);
+  }
+  acciones.append(otros, aviso);
+  return [{texto: fechaLegible(s.fecha_planilla), orden: s.fecha_planilla}, Number(s.cantidad),
+    [s.producto, s.unidad].filter(Boolean).join(" · "), s.obra, observaciones, estado, proveedor,
+    s.area, planilla, Number(s.retirada ?? 0), Number(s.entregada ?? 0), acciones];
+}
 
-document
-  .getElementById(
-    "buscar-planilla-compra"
-  )
-  .addEventListener(
-    "input",
-    mostrarPlanillas
-  );
+document.getElementById("buscar-planilla-compra").addEventListener("input", mostrarPlanillas);
 
 
 async function abrirPlanilla(planillaId) {
@@ -708,22 +727,11 @@ function mostrarDiaCompras() {
 
 
   tabla100t.mostrar(listaDiaCompras,
-    ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Estado", "Proveedor", "Área", "Planilla", "Último cambio", "Acciones"],
+    ["Fecha", "Cantidad", "Detalle", "Obra", "Observaciones", "Estado", "Proveedor", "Área", "Planilla", "Último cambio"],
     solicitudes, s => [
-      {texto: fechaLegible(s.fecha_planilla), orden: s.fecha_planilla}, Number(s.cantidad), s.producto, s.obra,
-      s.observaciones, s.estado, s.proveedor, s.area, s.planilla_id,
-      {texto: s.ultima_modificacion, orden: s.ultima_modificacion_orden},
-      ["ENTREGADO", "COMPRADO Y RETIRADO"].includes(s.estado) ? "" : tabla100t.accion("Gestionar", async boton => {
-        try {
-          const planilla = await llamarApi(`/compras/planillas/${s.planilla_id}`);
-          const solicitud = planilla.solicitudes.find(item => String(item.id) === String(s.id));
-          if (!solicitud) throw new Error("La solicitud ya no está disponible para gestionar.");
-          planillaActual = planilla;
-          abrirSolicitud(solicitud, boton);
-        } catch (error) {
-          mensaje("mensaje-dia-compras", error.message, true);
-        }
-      })
+      {texto: fechaLegible(s.fecha_planilla), orden: s.fecha_planilla}, Number(s.cantidad), s.producto,
+      s.obra, s.observaciones, s.estado, s.proveedor, s.area, s.planilla_id,
+      {texto: s.ultima_modificacion, orden: s.ultima_modificacion_orden}
     ]);
 }
 

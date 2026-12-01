@@ -191,13 +191,6 @@ def listar_solicitudes_dia_compras():
                         ))
                     ) = 'APROBADA'
 
-                    AND UPPER(
-                        TRIM(COALESCE(s.estado, ''))
-                    ) NOT IN (
-                        'CANCELADA',
-                        'RECHAZADA'
-                    )
-
                     AND (
                         (
                             p.fecha_compra::date = %s
@@ -302,6 +295,35 @@ def obtener_proveedores_activos():
 # ==========================================================
 # PLANILLAS DE COMPRA
 # ==========================================================
+
+def listar_solicitudes_por_planilla():
+    from contextlib import closing
+    from psycopg2.extras import RealDictCursor
+
+    with closing(conexion.conectar()) as db, db.cursor(cursor_factory=RealDictCursor) as cursor:
+        cursor.execute("""
+            SELECT DISTINCT ON (s.id) s.id, p.id AS planilla_id, p.fecha_compra::date AS fecha_planilla,
+                o.nombre AS obra, s.cantidad, pr.nombre AS producto, pr.unidad,
+                s.observaciones, COALESCE(s.estado, '') AS estado,
+                s.proveedor_id, pv.nombre AS proveedor, a.nombre AS area,
+                sm.retirada, sm.entregada, sm.seguimiento
+            FROM planilla_solicitudes ps
+            JOIN planillas p ON p.id = ps.planilla_id
+            JOIN solicitudes s ON s.id = ps.solicitud_id
+            JOIN obras o ON o.id = p.obra_id
+            JOIN productos pr ON pr.id = s.producto_id
+            LEFT JOIN proveedores pv ON pv.id = s.proveedor_id
+            LEFT JOIN areas a ON a.id = s.area_id
+            LEFT JOIN saldos_mercaderia sm ON sm.solicitud_id = s.id
+            WHERE UPPER(TRIM(COALESCE(p.estado_aprobacion, ''))) = 'APROBADA'
+              AND UPPER(TRIM(COALESCE(s.estado, ''))) NOT IN (
+                  'CANCELADA', 'RECHAZADA', 'ENTREGADO', 'COMPRADO Y RETIRADO'
+              )
+              AND (NOT COALESCE(sm.seguimiento, FALSE) OR sm.retirada < s.cantidad)
+            ORDER BY s.id, p.fecha_compra DESC NULLS LAST, p.id DESC
+        """)
+        return cursor.fetchall()
+
 
 def listar_planillas_compra():
     conexion_db = conexion.conectar()
@@ -517,6 +539,10 @@ def obtener_planilla_compra(planilla_id):
 # ACTUALIZAR SOLICITUD ONLINE
 # ==========================================================
 
+class ConflictoEdicionSolicitud(Exception):
+    pass
+
+
 def actualizar_solicitud_compra(
     planilla_id,
     solicitud_id,
@@ -525,7 +551,8 @@ def actualizar_solicitud_compra(
     observaciones,
     usuario_id,
     operacion_id=None,
-    fecha_operacion=None
+    fecha_operacion=None,
+    anterior=None
 ):
     """
     Actualiza una solicitud desde Compras.
@@ -562,7 +589,7 @@ def actualizar_solicitud_compra(
             cursor.execute("""
                 SELECT
                     s.estado,
-                    p.estado_aprobacion
+                    p.estado_aprobacion, s.proveedor_id, s.observaciones
 
                 FROM solicitudes AS s
 
@@ -590,6 +617,12 @@ def actualizar_solicitud_compra(
                 )
 
             estado_actual = _normalizar_estado(fila[0])
+            if anterior is not None and (
+                estado_actual != _normalizar_estado(anterior["estado"])
+                or fila[2] != anterior["proveedor_id"]
+                or (fila[3] or "") != (anterior["observaciones"] or "")
+            ):
+                raise ConflictoEdicionSolicitud("La solicitud cambió en otro equipo. Actualizá la tabla antes de volver a guardar.")
 
             if not _planilla_aprobada(fila[1]):
                 raise ValueError(
@@ -615,7 +648,7 @@ def actualizar_solicitud_compra(
                     "y no se puede modificar."
                 )
 
-            if proveedor_id is not None:
+            if proveedor_id is not None and (anterior is None or proveedor_id != fila[2]):
                 cursor.execute("""
                     SELECT id
                     FROM proveedores

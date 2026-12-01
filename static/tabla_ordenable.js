@@ -34,7 +34,12 @@
         const celda = nodo("td", fila);
         if (valor instanceof Node) {
           celda.append(valor);
-          return () => valor instanceof HTMLInputElement ? Number(valor.value.replace(",", ".")) : (valor.dataset?.orden || "");
+          return () => {
+            if (valor instanceof HTMLSelectElement) return valor.selectedOptions[0]?.text || "";
+            if (valor instanceof HTMLTextAreaElement) return valor.value;
+            if (valor instanceof HTMLInputElement) return Number(valor.value.replace(",", "."));
+            return valor.dataset?.orden || "";
+          };
         }
         if (valor && typeof valor === "object") {
           celda.textContent = valor.texto;

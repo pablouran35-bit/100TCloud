@@ -16,6 +16,12 @@ import comprascloud
 router = APIRouter(prefix="/compras", tags=["Compras"])
 
 
+class DatosAnterioresSolicitud(BaseModel):
+    estado: str
+    proveedor_id: int | None
+    observaciones: str | None
+
+
 class GestionSolicitud(BaseModel):
     estado: str
     proveedor_id: int | None = None
@@ -23,6 +29,7 @@ class GestionSolicitud(BaseModel):
         default=None,
         max_length=4000
     )
+    anterior: DatosAnterioresSolicitud | None = None
 
 
 class RetiroMercaderia(BaseModel):
@@ -104,6 +111,11 @@ def listar_planillas(
     _identidad=Depends(identidad_tareas)
 ):
     return comprascloud.listar_planillas_compra()
+
+
+@router.get("/solicitudes-por-planilla")
+def listar_solicitudes_por_planilla(_identidad=Depends(identidad_tareas)):
+    return comprascloud.listar_solicitudes_por_planilla()
 
 
 @router.get("/planillas/{planilla_id}")
@@ -205,9 +217,12 @@ def gestionar_solicitud(
                 _instante_operacion_offline(
                     fecha_cambio
                 ),
+                anterior=datos.anterior.model_dump() if datos.anterior else None,
             )
         )
 
+    except comprascloud.ConflictoEdicionSolicitud as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(
             status_code=422,
