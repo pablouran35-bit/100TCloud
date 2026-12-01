@@ -1,7 +1,12 @@
-const CACHE_NAME = "100tcompras-shell-tablas-v1";
+const CACHE_NAME = "100tcompras-shell-tablas-v2";
 const APP_FILES = [
   "/app/tabla_ordenable.js",
   "/app/tabla_ordenable.css",
+  "/app/tabla_ordenable.js?v=tablas2",
+  "/app/tabla_ordenable.css?v=tablas2",
+  "/app/compras.js?v=tablas2",
+  "/app/planillas.js?v=tablas2",
+  "/app/entregas.js?v=tablas2",
   "/app/importar_compras.html",
   "/app/importar_compras.js",
   "/app/compra_parcial.js",
@@ -66,7 +71,16 @@ self.addEventListener("fetch", (evento) => {
 
   if (solicitud.mode === "navigate") {
     evento.respondWith(
-      fetch(solicitud).then(r => {if(!r.ok)throw Error('Servidor no disponible');return r;}).catch(async () => {
+      fetch(solicitud, { cache: "reload" }).then(async (respuesta) => {
+        if (!respuesta.ok) throw Error("Servidor no disponible");
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(solicitud, respuesta.clone());
+        } catch {
+          // El sitio en línea sigue disponible si el navegador no puede guardar la página.
+        }
+        return respuesta;
+      }).catch(async () => {
         const guardada = await caches.match(solicitud) || await caches.match(url.pathname);
         return guardada || caches.match("/app/index.html");
       })

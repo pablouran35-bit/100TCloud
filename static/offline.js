@@ -67,7 +67,7 @@
   }, { once: true });
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/app/service-worker.js", { scope: "/app/" })
+    navigator.serviceWorker.register("/app/service-worker.js", { scope: "/app/", updateViaCache: "none" })
       .catch(() => {});
   }
 
