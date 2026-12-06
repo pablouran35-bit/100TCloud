@@ -13,9 +13,13 @@
     .tabla{overflow:auto;max-height:440px}table{border-collapse:collapse;width:100%;font-size:14px}
     th,td{padding:12px 8px;text-align:left;border-bottom:1px solid #e1e5eb}th{background:#eaf1fb;position:sticky;top:0}
     #total{font-size:25px;font-weight:bold}#aviso{color:#935300}#mensaje{min-height:24px}small{line-height:1.5;display:block;color:#647184}
+    .acciones{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+    .acciones button{padding:7px 12px;font-weight:600;min-height:38px}.secundario{background:#e8ecf2;color:#223c61}
+    dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:20px;border:1px solid #d1dce8;border-radius:12px;color:#223c61}
+    dialog::backdrop{background:#223c6170}dialog fieldset{border:1px solid #e1e5eb}dialog input[type="radio"]{min-height:auto}
     [hidden]{display:none!important}#precio{width:150px}
   </style>
-  <script src="/app/administracion_precios.js" defer></script>
+  <script src="/app/administracion_precios.js?v=20261206" defer></script>
 </head>
 <body><main>
   <a href="/app/administracion_menu.html">← Administración</a>
@@ -25,6 +29,10 @@
     <section>
       <h2>Precios de referencia por artículo</h2>
       <small>Carga manual compartida entre web, PC y Mac. El precio corresponde a la unidad del artículo. Dejá vacío para quitarlo; cero es un precio válido.</small>
+      <div class="acciones">
+        <button id="importar-precios" type="button">Importar precios desde Excel</button>
+        <input id="excel-precios" type="file" accept=".xlsx" hidden>
+      </div>
       <label for="busqueda">Buscar artículo</label><input id="busqueda" type="search" placeholder="Nombre del artículo">
       <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Precio unitario</th><th></th></tr></thead><tbody id="catalogo"></tbody></table></div>
       <form id="editor" hidden>
@@ -39,7 +47,7 @@
     <section>
       <h2>¿Cuánto efectivo voy a necesitar?</h2>
       <form id="filtros" class="filtros">
-        <div><label for="fecha">Fecha de compra</label><input id="fecha" type="date"><small>Vacía: todas las fechas.</small></div>
+        <div><label for="fecha">Hasta fecha de compra</label><input id="fecha" type="date"><small>Vacía: pendientes de todas las semanas.</small></div>
         <div><label for="obra">Obra</label><select id="obra"><option value="">Todas</option></select></div>
         <div><label for="planilla">Planilla</label><select id="planilla"><option value="">Todas</option></select></div>
         <div><label><input id="aprobadas" type="checkbox"> Solo aprobadas</label></div>
@@ -52,4 +60,19 @@
       <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody id="resumen"></tbody></table></div>
     </section>
   </div>
+  <dialog id="coincidencia" aria-labelledby="titulo-coincidencia">
+    <form method="dialog">
+      <h2 id="titulo-coincidencia">Revisar coincidencia <small id="avance-precios"></small></h2>
+      <p>Excel: <strong id="nombre-precio-excel"></strong></p>
+      <p id="detalle-precio-excel"></p>
+      <fieldset><legend>Artículos parecidos en 100T Compras</legend><div id="candidatos-precio"></div></fieldset>
+      <div class="acciones">
+        <button id="vincular-precio" value="vincular" disabled>Es el mismo: vincular</button>
+        <button id="nuevo-precio" value="nuevo">Crear artículo nuevo</button>
+        <button class="secundario" value="omitir">Omitir</button>
+        <button class="secundario" value="cancelar">Cancelar carga</button>
+      </div>
+    </form>
+  </dialog>
+
 </main></body></html>

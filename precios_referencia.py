@@ -8,6 +8,14 @@ CREATE TABLE IF NOT EXISTS precios_referencia_productos (
     precio_unitario numeric(16,2) NOT NULL CHECK (precio_unitario >= 0),
     actualizado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE precios_referencia_productos
+    ADD COLUMN IF NOT EXISTS fecha_precio_excel date,
+    ADD COLUMN IF NOT EXISTS revision_precio_excel timestamptz;
+CREATE TABLE IF NOT EXISTS identificadores_catalogo_caja (
+    clave text PRIMARY KEY,
+    nombre_origen text NOT NULL,
+    producto_id bigint NOT NULL REFERENCES productos(id) ON DELETE RESTRICT
+);
 """
 ESTADOS_PENDIENTES = (
     'PENDIENTE DE COMPRA', 'SOLICITADO', 'PENDIENTE', 'ENCARGADO', 'NO DISPONIBLE'
@@ -135,7 +143,7 @@ def estimar(conectar, fecha=None, obra_id=None, planilla_id=None, solo_aprobadas
     parametros = list(ESTADOS_PENDIENTES)
     if fecha:
         fecha = date.fromisoformat(str(fecha))
-        filtros.append('CAST(p.fecha_compra AS date) = %s')
+        filtros.append('CAST(p.fecha_compra AS date) <= %s')
         parametros.append(fecha)
     for columna, valor in (('obra_id', obra_id), ('id', planilla_id)):
         if valor is not None:

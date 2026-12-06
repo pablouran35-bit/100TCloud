@@ -36,8 +36,9 @@ function opcionesPlanillas() {
   $("planilla").replaceChildren(new Option("Todas", ""));
   for (const p of filtros.planillas) {
     if ($("obra").value && String(p.obra_id) !== $("obra").value) continue;
-    if ($("fecha").value && String(p.fecha_compra).slice(0,10) !== $("fecha").value) continue;
-    $("planilla").add(new Option(`#${p.id} · ${p.obra} · ${String(p.fecha_compra).slice(0,10)}`, p.id));
+    const fecha = p.fecha_compra ? String(p.fecha_compra).slice(0,10) : "";
+    if ($("fecha").value && (!fecha || fecha > $("fecha").value)) continue;
+    $("planilla").add(new Option(`#${p.id} · ${p.obra} · ${fecha || "Sin fecha"}`, p.id));
   }
 }
 function editarPrecio(id) {
@@ -108,10 +109,94 @@ async function iniciar() {
   try {
     [articulos, filtros] = await Promise.all([api(""), api("/filtros")]);
     for (const o of filtros.obras) $("obra").add(new Option(o.nombre,o.id));
-    const hoy = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Argentina/Buenos_Aires",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-    const d = new Date(hoy + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + (2 - d.getUTCDay() + 7) % 7);
-    $("fecha").value = d.toISOString().slice(0,10);
     mostrarCatalogo(); opcionesPlanillas(); await calcular();
   } catch (e) { mensaje(e.message); }
 }
+function abrirCoincidencia(duda, indice, total) {
+  const dialogo = $("coincidencia");
+  const opciones = $("candidatos-precio");
+  $("avance-precios").textContent = `${indice + 1} de ${total}`;
+  $("nombre-precio-excel").textContent = duda.nombre;
+  $("detalle-precio-excel").textContent = `${duda.unidad || "Sin unidad"} · ${duda.fecha} · ${dinero(duda.precio)}`;
+  opciones.replaceChildren();
+  for (const candidato of duda.candidatos) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "articulo-candidato";
+    input.value = candidato.id;
+    input.disabled = !candidato.vinculable;
+    label.append(input, ` ${candidato.nombre} · ${candidato.unidad || "Sin unidad"} · #${candidato.id}`);
+    if (!candidato.vinculable) label.append(" · No se puede vincular con esta unidad o estado");
+    opciones.append(label);
+  }
+  $("vincular-precio").disabled = true;
+  opciones.onchange = () => { $("vincular-precio").disabled = !opciones.querySelector("input:checked"); };
+  $("nuevo-precio").hidden = !duda.puede_crear;
+  return new Promise(resolve => {
+    dialogo.returnValue = "cancelar";
+    dialogo.addEventListener("close", () => {
+      const accion = dialogo.returnValue;
+      const id = opciones.querySelector("input:checked")?.value;
+      resolve(accion === "vincular" && id ? Number(id) :
+        accion === "nuevo" ? "nuevo" : accion === "omitir" ? null : undefined);
+    }, {once:true});
+    dialogo.showModal();
+  });
+}
+
+function base64Excel(archivo) {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(lector.result.split(",", 2)[1]);
+    lector.onerror = () => reject(Error("No se pudo abrir el Excel."));
+    lector.readAsDataURL(archivo);
+  });
+}
+
+$("importar-precios").onclick = () => $("excel-precios").click();
+$("excel-precios").onchange = async () => {
+  const archivo = $("excel-precios").files[0];
+  $("excel-precios").value = "";
+  if (!archivo) return;
+  if (!archivo.name.toLowerCase().endsWith(".xlsx") || archivo.size > 8 * 1024 * 1024) {
+    mensaje("Elegí un archivo .xlsx de hasta 8 MB.");
+    return;
+  }
+  $("importar-precios").disabled = true;
+  try {
+    mensaje("Comparando el Excel con el catálogo…");
+    const excel = await base64Excel(archivo);
+    const previa = await api("/importar/revisar", {method:"POST", body:JSON.stringify({excel})});
+    const decisiones = Object.create(null);
+    for (const [indice, duda] of previa.dudas.entries()) {
+      const decision = await abrirCoincidencia(duda, indice, previa.dudas.length);
+      if (decision === undefined) { mensaje("Importación cancelada."); return; }
+      decisiones[duda.clave] = decision;
+    }
+    const nuevos = previa.altas_sin_coincidencia + Object.values(decisiones).filter(d => d === "nuevo").length;
+    const omitidos = Object.values(decisiones).filter(d => d === null).length;
+    if (!window.confirm(`Filas aceptadas: ${previa.filas - omitidos}. Artículos nuevos: ${nuevos}. Omitidas: ${omitidos}. ¿Guardar la importación?`)) {
+      mensaje("Importación cancelada."); return;
+    }
+    mensaje("Guardando la importación…");
+    const r = await api("/importar/confirmar", {method:"POST",
+      body:JSON.stringify({excel, revision:previa.revision, decisiones})});
+    mensaje(`Importación terminada. Artículos nuevos: ${r.altas}. Precios guardados: ${r.precios}. Filas omitidas: ${r.omitidas}.` +
+      (r.empates.length ? ` Revisá precios distintos de la misma fecha para: ${r.empates.join(", ")}.` : ""));
+    try {
+      articulos = await api("");
+      seleccionado = null; $("editor").hidden = true;
+      mostrarCatalogo(); await calcular();
+    } catch {
+      $("mensaje").textContent += " Volvé a abrir la pantalla para refrescar el catálogo.";
+    }
+  } catch (error) {
+    mensaje(error.message);
+  } finally {
+    $("importar-precios").disabled = false;
+  }
+};
+
+
 iniciar();
