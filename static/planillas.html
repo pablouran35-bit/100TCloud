@@ -45,6 +45,7 @@
   </style>
   <script src="/app/tabla_ordenable.js?v=carga-tabla" defer></script>
 <script src="/app/planillas.js?v=carga-tabla" defer></script>
+<script src="/app/presupuesto_planilla.js?v=presupuesto-1" defer></script>
   <link rel="stylesheet" href="/app/tabla_ordenable.css?v=carga-tabla">
 </head>
 <body>
@@ -99,7 +100,7 @@
         <p id="detalle-fecha" class="mensaje"></p>
         <p><a id="fotos-planilla-existente" class="volver" hidden>Ver / cargar fotos de entrega</a></p>
         <p id="aviso-solo-consulta" class="aviso" hidden>Esta planilla es de una semana anterior: podés consultarla, pero no agregar solicitudes.</p>
-        <h3>Solicitudes</h3>
+        <div class="botones"><h3>Solicitudes</h3><button id="pedir-presupuesto" class="secundario" type="button">Pedir presupuesto</button></div>
         <div id="lista-solicitudes" class="lista-scroll"></div>
       </div>
       <section id="bloque-agregar-solicitud" class="bloque">
@@ -166,5 +167,22 @@
     </dialog>
   </main>
   <script src="/app/comunicaciones-eventos.js" defer></script>
+    <dialog id="presupuesto-dialogo" aria-labelledby="presupuesto-titulo" style="width:min(640px,calc(100% - 24px));max-height:90vh">
+      <h2 id="presupuesto-titulo">Pedir presupuesto</h2>
+      <p>Marcá los artículos que querés cotizar.</p>
+      <div class="botones">
+        <button id="presupuesto-todos" type="button" class="secundario">Marcar todos</button>
+        <button id="presupuesto-ninguno" type="button" class="secundario">Desmarcar</button>
+      </div>
+      <div id="presupuesto-articulos" style="max-height:34vh;overflow:auto"></div>
+      <p id="presupuesto-mensaje" class="mensaje" aria-live="polite"></p>
+      <div class="botones">
+        <button id="presupuesto-generar" type="button">Generar PDF</button>
+        <button id="presupuesto-descargar" type="button" class="secundario" disabled>Descargar PDF</button>
+        <button id="presupuesto-whatsapp" type="button" class="secundario" disabled>WhatsApp</button>
+        <form method="dialog"><button class="secundario">Cerrar</button></form>
+      </div>
+    </dialog>
+
 </body>
 </html>

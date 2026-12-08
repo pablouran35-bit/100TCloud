@@ -6,10 +6,13 @@ from uuid import UUID
 import jwt
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 import planillascloud
+from presupuesto_pdf import generar_pdf as generar_presupuesto
+from presupuesto_pdf import nombre_pdf, seleccionar as seleccionar_presupuesto
 
 
 load_dotenv()
@@ -539,6 +542,26 @@ def ver_planilla(
 # ============================================================
 # AGREGAR SOLICITUD
 # ============================================================
+
+class PedidoPresupuesto(BaseModel):
+    solicitudes: list[int] = Field(min_length=1)
+
+
+@router.post("/{planilla_id}/presupuesto")
+def descargar_presupuesto(planilla_id: int, datos: PedidoPresupuesto,
+                           identidad=Depends(identidad_actual)):
+    planilla = ver_planilla(planilla_id, identidad)
+    try:
+        filas = seleccionar_presupuesto(planilla["solicitudes"], datos.solicitudes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    pdf = generar_presupuesto(planilla_id, planilla["obra"], filas)
+    return Response(content=pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{nombre_pdf(planilla_id)}"',
+        "Cache-Control": "private, no-store",
+    })
+
+
 
 @router.post("/{planilla_id}/solicitudes", status_code=201)
 def agregar_solicitud(
