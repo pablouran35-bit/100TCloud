@@ -5,6 +5,8 @@ const roles = (JSON.parse(sessionStorage.getItem("usuario") || "{}").roles || []
 const dinero = v => v == null ? "Sin precio" : new Intl.NumberFormat("es-AR", {style:"currency",currency:"ARS"}).format(v);
 let articulos = [], seleccionado = null, filtros = {planillas: []};
 let revision = 0;
+const temporales = new Map();
+let articuloTemporal = null;
 function mensaje(texto) { $("mensaje").textContent = texto; }
 async function api(ruta, opciones = {}) {
   const r = await fetch("/administracion/precios" + ruta, {...opciones, headers: {
@@ -41,15 +43,38 @@ function opcionesPlanillas() {
     $("planilla").add(new Option(`#${p.id} · ${p.obra} · ${fecha || "Sin fecha"}`, p.id));
   }
 }
-function editarPrecio(id) {
-  const a = articulos.find(a => a.id === id);
-  if(!a) return;
-  seleccionado = id; $("editor").hidden = false;
-  $("articulo-elegido").textContent = `${a.nombre} · ${a.unidad}`;
-  $("precio").value = a.precio_unitario ?? "";
-  $("editor").scrollIntoView({behavior:"smooth",block:"center"});
-  $("precio").focus({preventScroll:true});
+function editarTemporal(a) {
+  articuloTemporal = a;
+  $("temporal-articulo").textContent = a.unidad ? `${a.nombre} · ${a.unidad}` : a.nombre;
+  $("temporal-referencia").textContent = `Precio de referencia: ${dinero(a.precio_referencia)}`;
+  $("temporal-importe").value = temporales.get(a.id) ?? a.precio_referencia ?? "";
+  $("temporal-error").textContent = "";
+  $("temporal-quitar").disabled = !temporales.has(a.id);
+  $("temporal-dialogo").showModal();
+  $("temporal-importe").focus();
 }
+
+$("temporal-form").onsubmit = e => {
+  e.preventDefault();
+  if (!articuloTemporal) return;
+  const valor = $("temporal-importe").value.trim();
+  if (valor && (!/^\d+(?:[.,]\d{1,2})?$/.test(valor) || Number(valor.replace(",", ".")) > 99999999999999.99)) {
+    $("temporal-error").textContent = "Ingresá un precio no negativo, sin separador de miles y con hasta dos decimales.";
+    return;
+  }
+  if (valor) temporales.set(articuloTemporal.id, valor);
+  else temporales.delete(articuloTemporal.id);
+  $("temporal-dialogo").close();
+  calcular();
+};
+$("temporal-quitar").onclick = () => {
+  if (!articuloTemporal) return;
+  temporales.delete(articuloTemporal.id);
+  $("temporal-dialogo").close();
+  calcular();
+};
+$("temporal-cancelar").onclick = () => $("temporal-dialogo").close();
+
 function invalidar() {
   $("sin-precio").replaceChildren();
   revision++; $("total").textContent = ""; $("resumen").replaceChildren();
@@ -63,7 +88,9 @@ async function calcular() {
   for (const [id, clave] of [["fecha","fecha"],["obra","obra_id"],["planilla","planilla_id"]]) if ($(id).value) query.set(clave,$(id).value);
   query.set("solo_aprobadas", $("aprobadas").checked);
   try {
-    const r = await api("/estimacion?" + query);
+    const r = await api("/estimacion?" + query, temporales.size ? {
+      method: "POST", body: JSON.stringify({precios: Object.fromEntries(temporales)})
+    } : {});
     if (version !== revision) return;
     $("total").textContent = `${r.completo ? "Efectivo estimado" : "Estimación parcial"}: ${dinero(r.total_estimado)}`;
     $("alcance").textContent = `${r.solicitudes} solicitudes · ${r.articulos.length} artículos`;
@@ -74,12 +101,21 @@ async function calcular() {
       const li = document.createElement("li");
       li.textContent = `${a.nombre} · ${a.cantidad} ${a.unidad} · ${a.solicitudes} solicitudes `;
       const boton = document.createElement("button"); boton.type = "button";
-      boton.textContent = "Cargar precio"; boton.onclick = () => editarPrecio(a.id);
+      boton.textContent = "Estimar precio"; boton.onclick = () => editarTemporal(a);
       li.append(boton); $("sin-precio").append(li);
     }
     for (const a of r.articulos) {
       const fila = document.createElement("tr");
-      [a.nombre, a.unidad, new Intl.NumberFormat("es-AR", {maximumFractionDigits:6}).format(a.cantidad), dinero(a.precio_unitario), dinero(a.subtotal)].forEach(v => celda(fila,v));
+      fila.className = "fila-estimacion";
+      fila.onclick = () => editarTemporal(a);
+      const abrir = document.createElement("button");
+      abrir.type = "button"; abrir.className = "articulo-estimacion";
+      abrir.textContent = a.nombre;
+      abrir.setAttribute("aria-label", `Estimar precio de ${a.nombre}`);
+      abrir.onclick = e => { e.stopPropagation(); editarTemporal(a); };
+      celda(fila, "").append(abrir);
+      [a.unidad, new Intl.NumberFormat("es-AR", {maximumFractionDigits:6}).format(a.cantidad),
+       dinero(a.precio_unitario) + (a.precio_temporal ? " (estimado)" : ""), dinero(a.subtotal)].forEach(v => celda(fila,v));
       $("resumen").append(fila);
     }
   } catch (e) { if (version === revision) { $("total").textContent = ""; $("aviso").textContent = e.message; } }
@@ -100,6 +136,7 @@ $("editor").onsubmit = async e => {
 };
 $("filtros").onsubmit = e => { e.preventDefault(); calcular(); };
 for (const id of ["fecha","obra","planilla","aprobadas"]) $(id).onchange = () => {
+  if (id === "fecha") { temporales.clear(); $("temporal-dialogo").close(); }
   if (id === "fecha" || id === "obra") opcionesPlanillas(); invalidar();
 };
 async function iniciar() {

@@ -17,9 +17,11 @@
     .acciones button{padding:7px 12px;font-weight:600;min-height:38px}.secundario{background:#e8ecf2;color:#223c61}
     dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:20px;border:1px solid #d1dce8;border-radius:12px;color:#223c61}
     dialog::backdrop{background:#223c6170}dialog fieldset{border:1px solid #e1e5eb}dialog input[type="radio"]{min-height:auto}
+    .fila-estimacion{cursor:pointer}.fila-estimacion:hover{background:#f1f6fc}
+    button.articulo-estimacion{background:transparent;border:0;color:#223c61;text-align:left;padding:4px;text-decoration:underline}
     [hidden]{display:none!important}#precio{width:150px}
   </style>
-  <script src="/app/administracion_precios.js?v=20261206" defer></script>
+  <script src="/app/administracion_precios.js?v=precio-temporal" defer></script>
 </head>
 <body><main>
   <a href="/app/administracion_menu.html">← Administración</a>
@@ -53,6 +55,7 @@
         <div><label><input id="aprobadas" type="checkbox"> Solo aprobadas</label></div>
         <button id="calcular" type="submit">Calcular</button>
       </form>
+      <small>Tocá un artículo para cargar un precio solo para esta consulta. Se descarta al cambiar la fecha o salir.</small>
       <h3>Artículos sin precio para el cálculo</h3>
       <ul id="sin-precio"></ul>
       <p id="alcance"></p><p id="total"></p><p id="aviso" role="status"></p>
@@ -75,4 +78,20 @@
     </form>
   </dialog>
 
+  <dialog id="temporal-dialogo" aria-labelledby="temporal-titulo">
+    <form id="temporal-form">
+      <h2 id="temporal-titulo">Precio estimado</h2>
+      <p id="temporal-articulo"></p>
+      <small id="temporal-referencia"></small>
+      <label for="temporal-importe">Precio por unidad ($)</label>
+      <input id="temporal-importe" inputmode="decimal" autocomplete="off">
+      <small>Dejá vacío para volver al precio de referencia.</small>
+      <p id="temporal-error" role="status"></p>
+      <div class="acciones">
+        <button type="submit">Aplicar al cálculo</button>
+        <button id="temporal-quitar" type="button" class="secundario">Quitar estimado</button>
+        <button id="temporal-cancelar" type="button" class="secundario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 </main></body></html>

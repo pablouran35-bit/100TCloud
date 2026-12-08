@@ -110,12 +110,15 @@ def opciones_filtros(conectar):
         db.close()
 
 
-def resumir(filas):
+def resumir(filas, precios_temporales=None):
+    precios_temporales = precios_temporales or {}
     articulos = {}
     for solicitud_id, producto_id, nombre, unidad, cantidad, precio in filas:
         item = articulos.setdefault(producto_id, {
             'id': producto_id, 'nombre': nombre, 'unidad': unidad,
-            'cantidad': Decimal(0), 'precio_unitario': precio, 'solicitudes': 0,
+            'cantidad': Decimal(0), 'precio_unitario': precios_temporales.get(producto_id, precio),
+            'precio_referencia': precio, 'precio_temporal': producto_id in precios_temporales,
+            'solicitudes': 0,
         })
         item['cantidad'] += Decimal(str(cantidad))
         item['solicitudes'] += 1
@@ -138,7 +141,7 @@ def resumir(filas):
             'completo': faltantes == 0}
 
 
-def estimar(conectar, fecha=None, obra_id=None, planilla_id=None, solo_aprobadas=False):
+def estimar(conectar, fecha=None, obra_id=None, planilla_id=None, solo_aprobadas=False, precios_temporales=None):
     filtros = ["UPPER(TRIM(COALESCE(p.estado_aprobacion, 'PENDIENTE'))) IN ('APROBADA', 'PENDIENTE')"]
     parametros = list(ESTADOS_PENDIENTES)
     if fecha:
@@ -163,6 +166,6 @@ def estimar(conectar, fecha=None, obra_id=None, planilla_id=None, solo_aprobadas
     try:
         cur = db.cursor()
         cur.execute(sql, tuple(parametros))
-        return resumir(cur.fetchall())
+        return resumir(cur.fetchall(), precios_temporales)
     finally:
         db.close()
