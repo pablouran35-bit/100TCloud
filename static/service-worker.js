@@ -1,4 +1,4 @@
-const CACHE_NAME = "100tcompras-shell-precios-temporales";
+const CACHE_NAME = "100tcompras-shell-zoom-fotos";
 const APP_FILES = [
   "/app/tabla_ordenable.js",
   "/app/tabla_ordenable.css",
@@ -39,7 +39,7 @@ const APP_FILES = [
   "/app/compras.js",
   "/app/entregas.html",
   "/app/entregas.js",
-  "/app/fotos_entregas.js",
+  "/app/fotos_entregas.js?v=zoom-fotos",
   "/app/fotos_planilla.html",
   "/app/fotos_solicitud.html",
   "/app/fotos_solicitud_pagina.js",

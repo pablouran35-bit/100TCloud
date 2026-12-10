@@ -86,6 +86,37 @@
   };
   $('camara-foto').onchange=seleccionar;$('galeria-foto').onchange=seleccionar;
   $('abrir-camara').onclick=()=>$('camara-foto').click();$('abrir-galeria').onclick=()=>$('galeria-foto').click();
+  const visor=$('foto-visor'), ampliada=$('foto-ampliada'), dialogo=$('dialogo-foto');
+  let aumento=1, arrastre=null;
+  function encuadrar() {
+    if (!dialogo.open || !ampliada.naturalWidth) return;
+    const escala=Math.min(visor.clientWidth/ampliada.naturalWidth,visor.clientHeight/ampliada.naturalHeight,1)*aumento;
+    ampliada.style.width=Math.max(1, Math.round(ampliada.naturalWidth*escala))+'px';
+    ampliada.style.height=Math.max(1, Math.round(ampliada.naturalHeight*escala))+'px';
+    $('foto-menos').disabled=aumento<=1;
+    $('foto-mas').disabled=aumento>=4;
+    visor.style.cursor=aumento>1?'grab':'default';
+  }
+  function zoom(nivel) {
+    aumento=Math.max(1,Math.min(4,nivel));
+    encuadrar();
+    if (aumento===1) visor.scrollTo(0,0);
+  }
+  ampliada.addEventListener('load',()=>zoom(1));
+  window.addEventListener('resize',encuadrar);
+  $('foto-menos').onclick=()=>zoom(aumento/1.25);
+  $('foto-mas').onclick=()=>zoom(aumento*1.25);
+  $('foto-ajustar').onclick=()=>zoom(1);
+  visor.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='mouse'||e.button!==0||aumento<=1||e.target!==ampliada)return;
+    arrastre={x:e.clientX,y:e.clientY,izq:visor.scrollLeft,tope:visor.scrollTop};
+    visor.setPointerCapture(e.pointerId);
+  });
+  visor.addEventListener('pointermove',e=>{
+    if(!arrastre)return;
+    visor.scrollTo(arrastre.izq+arrastre.x-e.clientX,arrastre.tope+arrastre.y-e.clientY);
+  });
+  visor.addEventListener('lostpointercapture',()=>{arrastre=null;});
   $('cerrar-foto').onclick=()=>$('dialogo-foto').close();
   $('subir-fotos').onclick=async()=>{
     if(subiendo||!pendientes.length)return;
