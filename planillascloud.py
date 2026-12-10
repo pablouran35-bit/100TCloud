@@ -298,7 +298,7 @@ def obtener_planillas_pendientes(persona_id, es_contratista, incluir_finalizadas
         conexion_db.close()
 
 
-def obtener_planilla(planilla_id, persona_id, es_contratista):
+def obtener_planilla(planilla_id, persona_id, es_contratista, solo_pendientes=False):
     conexion_db = conexion.conectar()
 
     try:
@@ -366,10 +366,12 @@ def obtener_planilla(planilla_id, persona_id, es_contratista):
                     ON pe.id = s.persona_id
                 WHERE ps.planilla_id = %s
                   AND UPPER(COALESCE(s.estado, '')) <> 'CANCELADA'
+                  AND (NOT %s OR UPPER(TRIM(COALESCE(s.estado, '')))
+                       NOT IN ('ENTREGADO', 'CANCELADA', 'RECHAZADA'))
                 ORDER BY
                     s.fecha_solicitud,
                     s.id;
-            """, (planilla_id,))
+            """, (planilla_id, solo_pendientes))
 
             solicitudes = [
                 {

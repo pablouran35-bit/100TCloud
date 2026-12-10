@@ -240,6 +240,26 @@
     },
 
 
+    async guardarPreparacion(datos, usuarioId) {
+      const prefijo = String(usuarioId) + ":";
+      const esDetalle = /^respuesta:\/(?:planillas|tareas|compras\/(?:planillas|tareas)|entregas)\/\d+$/;
+      const esListadoFotos = /^respuesta:\/entregas\/fotos\/planillas-entregadas(?:\?|$)/;
+      const anteriores = await this.listarDatos("respuesta:", usuarioId);
+      const actualizado_en = new Date().toISOString();
+
+      return ejecutar("datos_locales", "readwrite", (almacen) => {
+        for (const fila of anteriores) {
+          const clave = fila.clave.slice(prefijo.length);
+          if ((esDetalle.test(clave) || esListadoFotos.test(clave)) && !datos.has(clave)) {
+            almacen.delete(fila.clave);
+          }
+        }
+        for (const [clave, valor] of datos) {
+          almacen.put({clave: prefijo + clave, usuario_id: usuarioId, actualizado_en, valor});
+        }
+      });
+    },
+
     async quitarDato(clave, usuarioId) {
       return ejecutar(
         "datos_locales",
@@ -2229,27 +2249,22 @@
           coleccion.campo ===
           "solicitudes"
         ) {
-          const abiertas =
-            detalle.solicitudes.filter(
-              (s) => {
-                const estado =
-                  (
-                    s.estado || ""
-                  ).toUpperCase();
-
-                return (
-                  coleccion.ruta ===
-                  "/entregas"
-                    ? [
-                        "COMPRADO Y RETIRADO",
-                        "COMPRADO A ENTREGAR POR PROVEEDOR/FLETE"
-                      ].includes(
-                        estado
-                      )
-                    : ['', 'PENDIENTE DE COMPRA', 'SOLICITADO', 'PENDIENTE'].includes(estado.trim())
-                );
-              }
-            );
+          const abiertas = detalle.solicitudes.filter((solicitud) => {
+            const estado = (solicitud.estado || "").trim().toUpperCase();
+            if (coleccion.ruta === "/entregas") {
+              return [
+                "COMPRADO Y RETIRADO",
+                "COMPRADO A ENTREGAR POR PROVEEDOR/FLETE",
+                "COMPRADO A ENTREGAR POR PROVEEDOR",
+                "COMPRADO A ENTREGAR POR FLETE",
+                "COMPRADO CON RETIRO PARCIAL",
+                "ENTREGA PARCIAL"
+              ].includes(estado);
+            }
+            return ["", "PENDIENTE DE COMPRA", "SOLICITADO", "PENDIENTE", "COMPRADO A RETIRAR"].includes(estado)
+              || (solicitud.seguimiento && Number(solicitud.retirada) < Number(solicitud.cantidad)
+                && !["ENTREGADO", "CANCELADA", "RECHAZADA"].includes(estado));
+          });
 
           fila[coleccion.cantidad] =
             abiertas.length;

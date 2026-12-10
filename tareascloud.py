@@ -17,7 +17,7 @@ def _fecha_hora_texto(valor):
     return valor.isoformat(sep=" ", timespec="minutes") if isinstance(valor, datetime) else str(valor or "")
 
 
-def listar_tareas():
+def listar_tareas(solo_pendientes=False):
     conexion_db = conexion.conectar()
     try:
         with conexion_db.cursor() as cursor:
@@ -27,8 +27,9 @@ def listar_tareas():
                        t.estado, t.observaciones
                 FROM tareas AS t
                 JOIN personas AS p ON p.id = t.solicitante_id
+                WHERE NOT %s OR UPPER(TRIM(t.estado)) IN ('PENDIENTE', 'EN PROCESO')
                 ORDER BY t.id DESC;
-            """)
+            """, (solo_pendientes,))
             return [
                 {
                     "id": fila[0], "descripcion": fila[1],

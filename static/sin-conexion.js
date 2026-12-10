@@ -34,12 +34,17 @@
       if((await api.listarPendientes(u.id)).length){await api.sincronizarPendientes(token);if((await api.listarPendientes(u.id)).length)throw Error('Hay cambios pendientes. Sincronizalos o revisá el conflicto antes de descargar otra copia.');}
       const roles=(u.roles || [u.rol]).map(r=>String(r).toUpperCase()),operador=roles.some(r=>['ADMINISTRADOR','EMPLEADO'].includes(r));
       const rutas=['/planillas/inicial','/planillas','/tareas/inicial','/tareas'];
-      if(operador)rutas.push('/compras/inicial','/compras/planillas','/compras/tareas','/compras/dia-compras','/entregas','/entregas/fotos/planillas-entregadas','/recorridos/'+new Date(Date.now()-3*3600000).toISOString().slice(0,10));
+      if(operador)rutas.push('/compras/inicial','/compras/planillas','/compras/tareas','/compras/dia-compras','/entregas','/recorridos/'+new Date(Date.now()-3*3600000).toISOString().slice(0,10));
       const errores=[];
+      const datos=new Map();
       async function descargar(ruta){
-        const r=await fetch(ruta,{cache:'no-store',headers:{Authorization:'Bearer '+token}});
+        const soloPendientes = ruta === '/planillas' || ruta === '/tareas'
+          || ruta === '/compras/dia-compras' || /^\/planillas\/\d+$/.test(ruta);
+        const url = soloPendientes ? ruta + '?solo_pendientes=true' : ruta;
+        const r=await fetch(url,{cache:'no-store',headers:{Authorization:'Bearer '+token}});
         const d=await r.json();if(!r.ok)throw Error(detalle(d.detail || r.status));
-        await api.guardarDato('respuesta:'+ruta,d,u.id);return d;
+        datos.set('respuesta:'+ruta,d);
+        return d;
       }
       const prefijos={'/planillas':id=>`/planillas/${id}`,'/tareas':id=>`/tareas/${id}`,'/compras/planillas':id=>`/compras/planillas/${id}`,'/compras/tareas':id=>`/compras/tareas/${id}`,'/entregas':id=>`/entregas/${id}`};
       for(const ruta of rutas){
@@ -62,7 +67,16 @@
       if(!(await caches.match('/app/sin-conexion.html')))throw Error('Todavía no se descargaron todas las pantallas. Reintentá la preparación con conexión.');
       await navigator.storage?.persist?.();
       if($('recordar').checked)localStorage.setItem('100t-sesion-dispositivo',JSON.stringify({token,usuario:u}));
-      const ahora=new Date().toISOString();await api.guardarDato('preparado_en',ahora,u.id);
+      const ahora=new Date().toISOString();
+      datos.set('preparado_en',ahora);
+      const completar = async () => {
+        if ((await api.listarPendientes(u.id)).length) {
+          throw Error('Se registraron cambios durante la descarga. Sincronizalos y volvé a preparar el teléfono.');
+        }
+        await api.guardarPreparacion(datos,u.id);
+      };
+      if (navigator.locks) await navigator.locks.request('100t-operaciones',completar);
+      else await completar();
       $('estado').textContent='Datos descargados: '+new Date(ahora).toLocaleString('es-AR')+'. Podés trabajar sin conexión con esta copia.';
     }catch(e){$('estado').textContent=e.message;}finally{boton.disabled=false;}
   };

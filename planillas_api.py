@@ -420,13 +420,13 @@ def resolver_aprobacion(
 # ============================================================
 
 @router.get("")
-def listar_planillas(identidad=Depends(identidad_actual)):
+def listar_planillas(solo_pendientes: bool = False, identidad=Depends(identidad_actual)):
     contratista = es_contratista(identidad)
 
     return planillascloud.obtener_planillas_pendientes(
         identidad["persona_id"],
         contratista,
-        incluir_finalizadas=not contratista
+        incluir_finalizadas=not contratista and not solo_pendientes
     )
 
 
@@ -513,6 +513,7 @@ def crear_planilla(
 @router.get("/{planilla_id}")
 def ver_planilla(
     planilla_id: int,
+    solo_pendientes: bool = False,
     identidad=Depends(identidad_actual)
 ):
     contratista = es_contratista(identidad)
@@ -520,7 +521,8 @@ def ver_planilla(
     planilla = planillascloud.obtener_planilla(
         planilla_id,
         identidad["persona_id"],
-        contratista
+        contratista,
+        solo_pendientes=solo_pendientes
     )
 
     if planilla is None:

@@ -46,8 +46,8 @@ def datos_iniciales(_identidad=Depends(identidad_tareas)):
 
 
 @router.get("")
-def listar_tareas(_identidad=Depends(identidad_tareas)):
-    return tareascloud.listar_tareas()
+def listar_tareas(solo_pendientes: bool = False, _identidad=Depends(identidad_tareas)):
+    return tareascloud.listar_tareas(solo_pendientes)
 
 
 @router.get("/{tarea_id}")

@@ -127,7 +127,7 @@ def martes_correspondiente(fecha_planilla):
     )
 
 
-def listar_solicitudes_dia_compras():
+def listar_solicitudes_dia_compras(solo_pendientes=False):
     """
     Devuelve las solicitudes que deben formar parte
     del Día de Compras.
@@ -182,6 +182,7 @@ def listar_solicitudes_dia_compras():
                 LEFT JOIN areas a ON a.id = s.area_id
                 LEFT JOIN ultima_modificacion AS um
                     ON um.solicitud_id = s.id
+                LEFT JOIN saldos_mercaderia AS sm ON sm.solicitud_id = s.id
 
                 WHERE
                     UPPER(
@@ -224,6 +225,15 @@ def listar_solicitudes_dia_compras():
                         )
                     )
 
+                    AND (
+                        NOT %s
+                        OR UPPER(TRIM(COALESCE(s.estado, ''))) IN (
+                            '', 'PENDIENTE DE COMPRA', 'SOLICITADO', 'PENDIENTE', 'COMPRADO A RETIRAR'
+                        )
+                        OR (sm.seguimiento AND sm.retirada < s.cantidad
+                            AND UPPER(TRIM(COALESCE(s.estado, '')))
+                                NOT IN ('ENTREGADO', 'CANCELADA', 'RECHAZADA'))
+                    )
                 ORDER BY
                     o.nombre,
                     pr.nombre,
@@ -232,6 +242,7 @@ def listar_solicitudes_dia_compras():
                 fecha_objetivo,
                 fecha_objetivo,
                 fecha_objetivo,
+                solo_pendientes,
             ))
 
             solicitudes = [

@@ -142,6 +142,7 @@ def ver_planilla(
 
 @router.get("/dia-compras")
 def listar_dia_compras(
+    solo_pendientes: bool = False,
     _identidad=Depends(identidad_tareas)
 ):
     """
@@ -160,7 +161,7 @@ def listar_dia_compras(
     comprascloud.listar_solicitudes_dia_compras().
     """
 
-    return comprascloud.listar_solicitudes_dia_compras()
+    return comprascloud.listar_solicitudes_dia_compras(solo_pendientes)
 
 
 @router.put(
