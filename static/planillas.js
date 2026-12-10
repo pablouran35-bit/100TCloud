@@ -3,7 +3,12 @@ const token = sessionStorage.getItem("token");
 const pantallas = [...document.querySelectorAll(".pantalla")];
 
 let datosIniciales = null;
+let catalogoEnCurso;
 let planillas = [];
+let indicePlanillas = [];
+const fechaFormato = new Intl.DateTimeFormat("es-AR", {
+  weekday: "long", day: "numeric", month: "long", year: "numeric",
+});
 let planillaActual = null;
 let solicitudSeleccionada = null;
 let pantallaAnteriorDetalle = "pantalla-opciones";
@@ -44,17 +49,21 @@ function fechaLegible(valor) {
   if (!valor) return "";
   const fecha = new Date(`${String(valor).slice(0, 10)}T12:00:00`);
   if (Number.isNaN(fecha.getTime())) return String(valor);
-  return new Intl.DateTimeFormat("es-AR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(fecha);
+  return fechaFormato.format(fecha);
 }
 
 async function cargarDatosIniciales() {
   try {
-    datosIniciales = await llamarApi("/planillas/inicial");
+    if (navigator.onLine) {
+      try {
+        datosIniciales = await llamarApi("/planillas/inicial?incluir_catalogo=false");
+      } catch (error) {
+        if (error.status === 401 || error.status === 403) throw error;
+        datosIniciales = await llamarApi("/planillas/inicial");
+      }
+    } else {
+      datosIniciales = await llamarApi("/planillas/inicial");
+    }
     document.getElementById("acceso-edicion-admin").hidden = !datosIniciales.puede_editar_planillas;
 
     document.getElementById("fecha-compra-nueva").textContent =
@@ -64,8 +73,6 @@ async function cargarDatosIniciales() {
       !datosIniciales.aviso_contratista;
 
     cargarObras();
-    cargarArticulos();
-    cargarAreas();
 
     document.getElementById("boton-existente").disabled = false;
 
@@ -104,17 +111,28 @@ function cargarObras() {
   });
 }
 
-function cargarArticulos() {
-  ["articulo-solicitud", "articulo-edicion"].forEach((id) => {
-    const campoBusqueda = id === "articulo-solicitud"
-      ? "buscar-articulo"
-      : "buscar-articulo-edicion";
+async function asegurarCatalogo() {
+  if (catalogoEnCurso) return catalogoEnCurso;
+  catalogoEnCurso = (async () => {
+    if (!datosIniciales.productos.length && !datosIniciales.areas.length) {
+      datosIniciales = await llamarApi("/planillas/inicial");
+    }
+    cargarAreas();
+  })();
+  try {
+    await catalogoEnCurso;
+  } catch (error) {
+    catalogoEnCurso = undefined;
+    throw error;
+  }
+}
 
-    rellenarArticulos(id, campoBusqueda);
-
-    document.getElementById(campoBusqueda).addEventListener("input", () => {
-      rellenarArticulos(id, campoBusqueda);
-    });
+for (const [selector, buscador] of [
+  ["articulo-solicitud", "buscar-articulo"],
+  ["articulo-edicion", "buscar-articulo-edicion"]
+]) {
+  document.getElementById(buscador).addEventListener("input", () => {
+    if (datosIniciales?.productos?.length) rellenarArticulos(selector, buscador);
   });
 }
 
@@ -289,6 +307,10 @@ async function cargarPlanillas() {
         mostrarError('mensaje-existente','No se pudo actualizar desde el servidor. Se muestra la copia del teléfono. '+error.message);
       }
     } else planillas=await llamarApi('/planillas');
+    indicePlanillas = planillas.map(planilla => ({
+      planilla,
+      texto: normalizar(`${planilla.id} ${planilla.obra} ${planilla.solicitantes}`)
+    }));
     mostrarPlanillas();
   } catch (error) {
     lista.replaceChildren();
@@ -304,11 +326,9 @@ function mostrarPlanillas() {
     document.getElementById("buscar-planilla").value.trim()
   );
 
-  const encontradas = planillas.filter((planilla) =>
-    normalizar(
-      `${planilla.id} ${planilla.obra} ${planilla.solicitantes}`
-    ).includes(busqueda)
-  );
+  const encontradas = indicePlanillas
+    .filter(fila => fila.texto.includes(busqueda))
+    .map(fila => fila.planilla);
 
   document.getElementById("cantidad-planillas").textContent =
     encontradas.length === 1
@@ -325,7 +345,10 @@ function mostrarPlanillas() {
   tabla100t.mostrar(lista, ["Planilla", "Obra", "Fecha", "Pendientes", "Solicitantes", "Acciones"], encontradas, p => [
     p.id, p.obra, {texto: fechaLegible(p.fecha_compra), orden: p.fecha_compra}, p.pendientes, p.solicitantes,
     tabla100t.accion("Abrir", () => { pantallaAnteriorDetalle = "pantalla-existente"; abrirPlanilla(p.id); })
-  ]);
+  ], "Obra", null, {
+    tamano: 50,
+    clave: (p, indice) => [p.id, p.obra, p.fecha_compra, p.pendientes, p.solicitantes][indice],
+  });
 }
 
 document.getElementById("buscar-planilla").addEventListener("input", mostrarPlanillas);
@@ -337,12 +360,28 @@ async function abrirPlanilla(planillaId) {
     planillaActual = await llamarApi(`/planillas/${planillaId}`);
     mostrarDetallePlanilla();
     mostrarPantalla("pantalla-detalle");
+    if (planillaActual.puede_modificar) prepararCargaSolicitud(planillaActual.id);
   } catch (error) {
     mostrarError("mensaje-existente", error.message);
 
     if (pantallaAnteriorDetalle === "pantalla-nueva") {
       mostrarError("mensaje-nueva", error.message);
     }
+  }
+}
+
+async function prepararCargaSolicitud(planillaId) {
+  const selector = document.getElementById("articulo-solicitud");
+  selector.disabled = true;
+  try {
+    await asegurarCatalogo();
+    if (planillaActual?.id === planillaId) {
+      rellenarArticulos("articulo-solicitud", "buscar-articulo");
+    }
+  } catch (error) {
+    if (planillaActual?.id === planillaId) mostrarError("mensaje-solicitud", error.message);
+  } finally {
+    if (planillaActual?.id === planillaId) selector.disabled = false;
   }
 }
 
@@ -417,8 +456,16 @@ function abrirDetalleSolicitud(solicitud, boton) {
   tabla100t.editar(dialogoSolicitud, boton);
 }
 
-function mostrarEdicionSolicitud() {
-  if (!solicitudSeleccionada) return;
+async function mostrarEdicionSolicitud() {
+  const solicitud = solicitudSeleccionada;
+  if (!solicitud) return;
+  try {
+    await asegurarCatalogo();
+  } catch (error) {
+    mostrarError("mensaje-accion-solicitud", error.message);
+    return;
+  }
+  if (solicitudSeleccionada !== solicitud || !dialogoSolicitud.open) return;
 
   vistaSolicitud.hidden = true;
   formularioEditarSolicitud.hidden = false;

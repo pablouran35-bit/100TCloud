@@ -1,4 +1,4 @@
-const CACHE_NAME = "100tcompras-shell-pendientes-offline";
+const CACHE_NAME = "100tcompras-shell-carga-agil";
 const APP_FILES = [
   "/app/tabla_ordenable.js",
   "/app/tabla_ordenable.css",

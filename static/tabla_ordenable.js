@@ -15,7 +15,7 @@
     boton.addEventListener("click", () => ejecutar(boton));
     return boton;
   }
-  function mostrar(destino, campos, datos, valores, inicial = "Obra", entrada = null) {
+  function mostrar(destino, campos, datos, valores, inicial = "Obra", entrada = null, paginacion = null) {
     editores.get(destino)?.cerrar();
     destino.replaceChildren();
     const marco = nodo("div", destino);
@@ -29,7 +29,7 @@
     if (entrada) cuerpo.append(entrada);
     const orden = preferencias.get(destino) || { indice: Math.max(0, campos.indexOf(inicial)), sentido: 1 };
     preferencias.set(destino, orden);
-    const filas = datos.map((dato) => {
+    const crearFila = (dato) => {
       const fila = nodo("tr", cuerpo);
       const claves = valores(dato).map((valor) => {
         const celda = nodo("td", fila);
@@ -50,17 +50,43 @@
         return valor ?? "";
       });
       return { fila, claves };
-    });
+    };
+    const compararClaves = (x, y) =>
+      Number.isFinite(x) && Number.isFinite(y) ? x - y : comparar(String(x ?? ""), String(y ?? ""));
+    const filas = paginacion ? [] : datos.map(crearFila);
+    let pagina = 0;
+    const paginas = paginacion ? Math.ceil(datos.length / paginacion.tamano) : 0;
+    const controles = paginas > 1 ? nodo("div", destino) : null;
+    let anterior, siguiente, estado;
+    if (controles) {
+      anterior = accion("Anterior", () => { pagina--; ordenar(); });
+      siguiente = accion("Siguiente", () => { pagina++; ordenar(); });
+      estado = document.createElement("span");
+      estado.setAttribute("aria-live", "polite");
+      controles.append(anterior, estado, siguiente);
+    }
     const ordenar = () => {
       Array.from(cabecera.cells).forEach((celda, i) => {
         celda.setAttribute("aria-sort", i === orden.indice ? (orden.sentido === 1 ? "ascending" : "descending") : "none");
       });
+      if (paginacion) {
+        const {tamano, clave} = paginacion;
+        cuerpo.replaceChildren();
+        const ordenadas = [...datos].sort((a, b) =>
+          orden.sentido * compararClaves(clave(a, orden.indice), clave(b, orden.indice)));
+        for (const dato of ordenadas.slice(pagina * tamano, (pagina + 1) * tamano)) crearFila(dato);
+        if (controles) {
+          anterior.disabled = pagina === 0;
+          siguiente.disabled = pagina + 1 === paginas;
+          estado.textContent = " Página " + (pagina + 1) + " de " + paginas + " ";
+        }
+        return;
+      }
       filas.sort((a, b) => {
         const lectura = (fila) => typeof fila.claves[orden.indice] === "function"
           ? fila.claves[orden.indice]() : fila.claves[orden.indice];
         const x = lectura(a), y = lectura(b);
-        const comparacion = Number.isFinite(x) && Number.isFinite(y) ? x - y : comparar(String(x), String(y));
-        return orden.sentido * comparacion;
+        return orden.sentido * compararClaves(x, y);
       });
       for (const {fila} of filas) {
         cuerpo.append(fila);
@@ -77,6 +103,7 @@
         th.append(accion(campo, () => {
           orden.sentido = orden.indice === indice ? -orden.sentido : 1;
           orden.indice = indice;
+          pagina = 0;
           ordenar();
         }));
       }

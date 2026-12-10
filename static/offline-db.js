@@ -658,20 +658,6 @@
       }
 
 
-      if (
-        metodo === "GET" &&
-        usuario.id &&
-        navigator.onLine
-      ) {
-        await precalentarDetalles(
-          url,
-          datos,
-          token,
-          usuario.id
-        ).catch(() => {});
-      }
-
-
       return datos;
     },
 
@@ -2314,94 +2300,6 @@
       encontrada: false,
       valor: null
     };
-  }
-
-
-  async function precalentarDetalles(
-    url,
-    filas,
-    token,
-    usuarioId
-  ) {
-    const prefijos = {
-      "/planillas": (id) =>
-        `/planillas/${id}`,
-
-      "/tareas": (id) =>
-        `/tareas/${id}`,
-
-      "/compras/planillas": (id) =>
-        `/compras/planillas/${id}`,
-
-      "/compras/tareas": (id) =>
-        `/compras/tareas/${id}`,
-
-      "/entregas": (id) =>
-        `/entregas/${id}`,
-    };
-
-    const crearUrl =
-      prefijos[url];
-
-    if (
-      !crearUrl ||
-      !Array.isArray(filas)
-    ) {
-      return;
-    }
-
-    for (
-      let inicio = 0;
-      inicio < filas.length;
-      inicio += 4
-    ) {
-      await Promise.all(
-        filas
-          .slice(
-            inicio,
-            inicio + 4
-          )
-          .map(
-            async (fila) => {
-              const direccion =
-                crearUrl(fila.id);
-
-
-              try {
-                const respuesta =
-                  await fetch(
-                    direccion,
-                    {
-                      headers: {
-                        Authorization:
-                          `Bearer ${token}`
-                      }
-                    }
-                  );
-
-                if (!respuesta.ok) {
-                  return;
-                }
-
-                const detalle =
-                  await respuesta.json();
-
-                await api.guardarDato(
-                  `respuesta:${direccion}`,
-                  detalle,
-                  usuarioId
-                );
-
-              } catch {
-                /*
-                 * La pantalla sigue funcionando
-                 * si un detalle no se pudo precargar.
-                 */
-              }
-            }
-          )
-      );
-    }
   }
 
 

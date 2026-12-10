@@ -254,10 +254,10 @@ def guardar_edicion(planilla_id: int, datos: EdicionAdministrativa, identidad=De
 
 
 @router.get("/inicial")
-def datos_iniciales(identidad=Depends(identidad_actual)):
+def datos_iniciales(incluir_catalogo: bool = True, identidad=Depends(identidad_actual)):
     contratista = es_contratista(identidad)
 
-    productos, areas = planillascloud.obtener_catalogos()
+    productos, areas = planillascloud.obtener_catalogos() if incluir_catalogo else ([], [])
 
     fecha_objetivo = planillascloud.fecha_compra_objetivo(
         contratista
