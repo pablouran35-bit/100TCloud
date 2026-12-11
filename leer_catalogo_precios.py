@@ -13,6 +13,8 @@ COLUMNAS = {
     'precio': {'preciounitario', 'ultpreciounit', 'ultimopreciounitario'},
 }
 
+PROVEEDOR = {'proveedor', 'ultproveedor', 'ultimoproveedor', 'nombreproveedor'}
+
 
 def fecha_excel(valor, usa_1904):
     if not valor:
@@ -55,6 +57,9 @@ def leer_catalogo(archivo, previo):
     if cabecera is None:
         raise ValueError('El Excel debe incluir Material, Unidad, Fecha y Precio unitario.')
     fila_titulos, columnas = cabecera
+    encabezado = next(c for n, c in filas if n == fila_titulos)
+    proveedor_col = next((col for col, celda in encabezado.items()
+                          if normalizar(celda['valor']) in PROVEEDOR), None)
     grupos = {}
     productos, aliases = previo
     for numero, celdas in filas:
@@ -83,12 +88,15 @@ def leer_catalogo(archivo, previo):
                 raise ValueError('falta el precio unitario')
         except (AttributeError, InvalidOperation, TypeError, ValueError) as error:
             raise ValueError(f'Fila {numero}: {error}.') from None
+        proveedor = str(celdas.get(proveedor_col, {}).get('valor') or '').strip() or None
+        if proveedor and len(proveedor) > 240:
+            raise ValueError(f'Fila {numero}: el nombre del proveedor supera 240 caracteres.')
         k = clave(nombre)
         grupo = grupos.setdefault(k, [])
         if not grupo or fecha > grupo[0][2]:
-            grupo[:] = [(nombre, unidad, fecha, precio)]
+            grupo[:] = [(nombre, unidad, fecha, precio, proveedor)]
         elif fecha == grupo[0][2]:
-            grupo.append((nombre, unidad, fecha, precio))
+            grupo.append((nombre, unidad, fecha, precio, proveedor))
 
     resultado = []
     for k, grupo in grupos.items():
@@ -97,7 +105,10 @@ def leer_catalogo(archivo, previo):
         posibles = compatibles or grupo
         if len({(unidad_clave(f[1]), f[3]) for f in posibles}) > 1:
             raise ValueError(f'{grupo[0][0]} tiene distintas unidades o precios en la misma fecha. Revisá ese artículo en el Excel.')
-        resultado.append(posibles[0])
+        proveedores = {f[4] for f in posibles if f[4]}
+        if len(proveedores) > 1:
+            raise ValueError(f'{grupo[0][0]} tiene varios proveedores para el mismo precio y fecha.')
+        resultado.append((*posibles[0][:4], next(iter(proveedores), None)))
     if not resultado:
         raise ValueError('El Excel no contiene precios para importar.')
     return resultado

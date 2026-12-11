@@ -21,7 +21,7 @@
     button.articulo-estimacion{background:transparent;border:0;color:#223c61;text-align:left;padding:4px;text-decoration:underline}
     [hidden]{display:none!important}#precio{width:150px}
   </style>
-  <script src="/app/administracion_precios.js?v=origen-precio" defer></script>
+  <script src="/app/administracion_precios.js?v=coincidencias-precios" defer></script>
 </head>
 <body><main>
   <a href="/app/administracion_menu.html">← Administración</a>
@@ -34,6 +34,7 @@
       <div class="acciones">
         <button id="importar-precios" type="button">Importar precios desde Excel</button>
         <input id="excel-precios" type="file" accept=".xlsx" hidden>
+      <label><input id="revisar-exactos" type="checkbox"> Revisar también las coincidencias exactas</label>
       </div>
       <label for="busqueda">Buscar artículo</label><input id="busqueda" type="search" placeholder="Nombre del artículo">
       <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Precio unitario</th><th>Fecha precio</th><th>Proveedor</th><th></th></tr></thead><tbody id="catalogo"></tbody></table></div>
@@ -69,8 +70,10 @@
       <p>Excel: <strong id="nombre-precio-excel"></strong></p>
       <p id="detalle-precio-excel"></p>
       <fieldset><legend>Artículos parecidos en 100T Compras</legend><div id="candidatos-precio"></div></fieldset>
+      <label for="nombre-editado-precio">Editar nombre (opcional)</label>
+      <input id="nombre-editado-precio" type="text" maxlength="240">
       <div class="acciones">
-        <button id="vincular-precio" value="vincular" disabled>Es el mismo: vincular</button>
+        <button id="vincular-precio" value="vincular" disabled>Sobrescribir datos</button>
         <button id="nuevo-precio" value="nuevo">Crear artículo nuevo</button>
         <button class="secundario" value="omitir">Omitir</button>
         <button class="secundario" value="cancelar">Cancelar carga</button>

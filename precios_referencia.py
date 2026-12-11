@@ -73,11 +73,13 @@ CAJA = '''
 
 
 def consultar_referencias(db, consulta, parametros=()):
+    proveedor_excel = """CASE WHEN r.revision_precio_excel = r.actualizado_en
+                              THEN to_jsonb(r)->>'proveedor_precio_excel' END"""
     fecha = f'COALESCE(c.fecha_precio, {FECHA_PRECIO})'
-    proveedor = "COALESCE(NULLIF(TRIM(pv.nombre), ''), NULLIF(TRIM(c.origen->>'proveedor'), ''))"
+    proveedor = f"COALESCE(NULLIF(TRIM(pv.nombre), ''), NULLIF(TRIM(c.origen->>'proveedor'), ''), {proveedor_excel})"
     variantes = (
         (fecha, proveedor, CAJA),
-        (FECHA_PRECIO, 'NULL', ''),
+        (FECHA_PRECIO, proveedor_excel, ''),
         ("(r.actualizado_en AT TIME ZONE 'America/Argentina/Buenos_Aires')::date", 'NULL', ''),
     )
     cursor = db.cursor()

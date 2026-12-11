@@ -157,7 +157,8 @@ function abrirCoincidencia(duda, indice, total) {
   const opciones = $("candidatos-precio");
   $("avance-precios").textContent = `${indice + 1} de ${total}`;
   $("nombre-precio-excel").textContent = duda.nombre;
-  $("detalle-precio-excel").textContent = `${duda.unidad || "Sin unidad"} · ${duda.fecha} · ${dinero(duda.precio)}`;
+  $("detalle-precio-excel").textContent = `${duda.unidad || "Sin unidad"} · ${duda.fecha} · ${dinero(duda.precio)} · ${duda.proveedor || "Sin proveedor"}`;
+  $("nombre-editado-precio").value = "";
   opciones.replaceChildren();
   for (const candidato of duda.candidatos) {
     const label = document.createElement("label");
@@ -167,6 +168,8 @@ function abrirCoincidencia(duda, indice, total) {
     input.value = candidato.id;
     input.disabled = !candidato.vinculable;
     label.append(input, ` ${candidato.nombre} · ${candidato.unidad || "Sin unidad"} · #${candidato.id}`);
+    label.append(" · " + dinero(candidato.precio) + " · " + (candidato.fecha || "Sin fecha")
+      + " · " + (candidato.proveedor || "Sin proveedor"));
     if (!candidato.vinculable) label.append(" · No se puede vincular con esta unidad o estado");
     opciones.append(label);
   }
@@ -178,8 +181,9 @@ function abrirCoincidencia(duda, indice, total) {
     dialogo.addEventListener("close", () => {
       const accion = dialogo.returnValue;
       const id = opciones.querySelector("input:checked")?.value;
-      resolve(accion === "vincular" && id ? Number(id) :
-        accion === "nuevo" ? "nuevo" : accion === "omitir" ? null : undefined);
+      const nombre = $("nombre-editado-precio").value.trim();
+      resolve(accion === "vincular" && id ? {destino: Number(id), nombre} :
+        accion === "nuevo" ? {destino: "nuevo", nombre} : accion === "omitir" ? null : undefined);
     }, {once:true});
     dialogo.showModal();
   });
@@ -207,21 +211,22 @@ $("excel-precios").onchange = async () => {
   try {
     mensaje("Comparando el Excel con el catálogo…");
     const excel = await base64Excel(archivo);
-    const previa = await api("/importar/revisar", {method:"POST", body:JSON.stringify({excel})});
+    const revisar_exactos = $("revisar-exactos").checked;
+    const previa = await api("/importar/revisar", {method:"POST", body:JSON.stringify({excel, revisar_exactos})});
     const decisiones = Object.create(null);
     for (const [indice, duda] of previa.dudas.entries()) {
       const decision = await abrirCoincidencia(duda, indice, previa.dudas.length);
       if (decision === undefined) { mensaje("Importación cancelada."); return; }
       decisiones[duda.clave] = decision;
     }
-    const nuevos = previa.altas_sin_coincidencia + Object.values(decisiones).filter(d => d === "nuevo").length;
+    const nuevos = previa.altas_sin_coincidencia + Object.values(decisiones).filter(d => d?.destino === "nuevo").length;
     const omitidos = Object.values(decisiones).filter(d => d === null).length;
     if (!window.confirm(`Filas aceptadas: ${previa.filas - omitidos}. Artículos nuevos: ${nuevos}. Omitidas: ${omitidos}. ¿Guardar la importación?`)) {
       mensaje("Importación cancelada."); return;
     }
     mensaje("Guardando la importación…");
     const r = await api("/importar/confirmar", {method:"POST",
-      body:JSON.stringify({excel, revision:previa.revision, decisiones})});
+      body:JSON.stringify({excel, revision:previa.revision, decisiones, revisar_exactos})});
     mensaje(`Importación terminada. Artículos nuevos: ${r.altas}. Precios guardados: ${r.precios}. Filas omitidas: ${r.omitidas}.` +
       (r.empates.length ? ` Revisá precios distintos de la misma fecha para: ${r.empates.join(", ")}.` : ""));
     try {

@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 import catalogo_semanal_web as catalogo
 from leer_catalogo_precios import leer_catalogo
-from leer_excel_planilla import MAX_ARCHIVO, unidad_clave
+from leer_excel_planilla import MAX_ARCHIVO
 from precios_api import router
 
 MAX_SOLICITUD = 4 * ((MAX_ARCHIVO + 2) // 3) + 1024 * 1024
@@ -24,6 +24,9 @@ async def entrada(request):
         paquete = json.loads(datos)
         archivo = base64.b64decode(paquete['excel'], validate=True)
         decisiones = paquete.get('decisiones', {})
+        revisar_exactos = paquete.get('revisar_exactos', False)
+        if type(revisar_exactos) is not bool:
+            raise ValueError('La opción de revisión no es válida.')
         revision = paquete.get('revision')
         if not isinstance(decisiones, dict):
             raise ValueError('Las decisiones no son válidas.')
@@ -31,13 +34,14 @@ async def entrada(request):
         raise HTTPException(422, 'No se pudo leer el Excel o las decisiones.') from exc
     if not archivo or len(archivo) > MAX_ARCHIVO:
         raise HTTPException(413, 'Elegí un archivo Excel de hasta 8 MB.')
-    return archivo, decisiones, revision
+    return archivo, decisiones, revision, revisar_exactos
 
 
-def revisar(archivo, decisiones=None, revision=None):
+def revisar(archivo, decisiones=None, revision=None, revisar_exactos=False):
     previo = catalogo.snapshot()
     productos, aliases = previo
     digest = hashlib.sha256(archivo)
+    digest.update(bytes([revisar_exactos]))
     digest.update(repr((sorted(productos.items()), sorted(aliases.items()))).encode())
     actual = digest.hexdigest()
     aplicar = decisiones is not None
@@ -47,33 +51,25 @@ def revisar(archivo, decisiones=None, revision=None):
     dudas = []
     revisados = set()
 
-    def resolver(fila, candidatos, bloqueado=False):
-        nombre, unidad, fecha, precio = fila
+    def resolver(fila, candidatos):
+        nombre, unidad, fecha, precio, proveedor = fila
         clave = catalogo.clave(nombre)
         revisados.add(clave)
-        ids = {p[0] for p in candidatos if unidad and unidad_clave(unidad) == unidad_clave(p[2])}
         if not aplicar:
             dudas.append({'clave': clave, 'nombre': nombre, 'unidad': unidad, 'fecha': fecha,
-                          'precio': str(precio), 'puede_crear': bool(unidad and not bloqueado),
+                          'precio': str(precio), 'proveedor': proveedor, 'puede_crear': bool(unidad),
                           'candidatos': [{'id': p[0], 'nombre': p[1], 'unidad': p[2],
-                                          'vinculable': not bloqueado and p[0] in ids} for p in candidatos]})
+                                          'precio': p[4], 'fecha': p[5], 'proveedor': p[6],
+                                          'vinculable': catalogo.compatible(p, unidad)} for p in candidatos]})
             return None
         if clave not in decisiones:
             raise ValueError('Falta resolver una de las coincidencias.')
-        destino = decisiones[clave]
-        if destino is None:
-            return None
-        if not bloqueado:
-            if destino == 'nuevo' and unidad:
-                return destino
-            if type(destino) is int and destino in ids:
-                return destino
-        raise ValueError('El artículo elegido no es compatible con este precio.')
+        return catalogo.validar_decision(decisiones[clave], candidatos, unidad)
 
-    plan = catalogo.proponer(filas, previo, resolver)
+    plan = catalogo.proponer(filas, previo, resolver, revisar_exactos)
     if not aplicar:
         return {'revision': actual, 'filas': len(filas), 'dudas': dudas,
-                'altas_sin_coincidencia': sum(pid == 'nuevo' for _, pid in plan)}
+                'altas_sin_coincidencia': sum(d['destino'] == 'nuevo' for _, d in plan)}
     if set(decisiones) != revisados:
         raise ValueError('Las decisiones no corresponden a esta revisión.')
     altas, precios, empates = catalogo.aplicar(plan, previo) if plan else (0, 0, [])
@@ -82,17 +78,17 @@ def revisar(archivo, decisiones=None, revision=None):
 
 @router.post('/importar/revisar')
 async def revisar_excel(request: Request):
-    archivo, _, _ = await entrada(request)
+    archivo, _, _, revisar_exactos = await entrada(request)
     try:
-        return await run_in_threadpool(revisar, archivo)
+        return await run_in_threadpool(revisar, archivo, revisar_exactos=revisar_exactos)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
 @router.post('/importar/confirmar')
 async def confirmar_excel(request: Request):
-    archivo, decisiones, revision = await entrada(request)
+    archivo, decisiones, revision, revisar_exactos = await entrada(request)
     try:
-        return await run_in_threadpool(revisar, archivo, decisiones, revision)
+        return await run_in_threadpool(revisar, archivo, decisiones, revision, revisar_exactos)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
