@@ -52,9 +52,9 @@ def estimar_con_temporales(datos: PreciosTemporales, fecha: date | None = None,
 @router.patch('/{producto_id}')
 def guardar(producto_id: int, datos: PrecioArticulo):
     try:
-        precio = precios.guardar_precio(conexion.conectar, producto_id, datos.precio_unitario)
+        detalle = precios.guardar_precio(conexion.conectar, producto_id, datos.precio_unitario, con_detalle=True)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return {'precio_unitario': precio, 'mensaje': 'Precio de referencia guardado.'}
+    return {**detalle, 'mensaje': 'Precio de referencia guardado.'}

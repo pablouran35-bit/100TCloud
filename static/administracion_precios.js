@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id);
 const token = sessionStorage.getItem("token");
 const roles = (JSON.parse(sessionStorage.getItem("usuario") || "{}").roles || []).map(r => r.toUpperCase());
 const dinero = v => v == null ? "Sin precio" : new Intl.NumberFormat("es-AR", {style:"currency",currency:"ARS"}).format(v);
+const fechaPrecio = a => a.fecha_precio ? a.fecha_precio.split("-").reverse().join("/") : "—";
+const proveedorPrecio = a => a.proveedor_precio || "Sin dato";
 let articulos = [], seleccionado = null, filtros = {planillas: []};
 let revision = 0;
 const temporales = new Map();
@@ -25,6 +27,7 @@ function mostrarCatalogo() {
   for (const a of articulos.filter(a => a.nombre.toLocaleLowerCase("es").includes(busqueda))) {
     const fila = document.createElement("tr");
     celda(fila, a.nombre + (a.activo ? "" : " (inactivo)")); celda(fila, a.unidad); celda(fila, dinero(a.precio_unitario));
+    celda(fila, fechaPrecio(a)); celda(fila, proveedorPrecio(a));
     const boton = document.createElement("button"); boton.type = "button"; boton.textContent = "Editar precio";
     boton.onclick = () => {
       seleccionado = a.id; $("editor").hidden = false;
@@ -46,7 +49,7 @@ function opcionesPlanillas() {
 function editarTemporal(a) {
   articuloTemporal = a;
   $("temporal-articulo").textContent = a.unidad ? `${a.nombre} · ${a.unidad}` : a.nombre;
-  $("temporal-referencia").textContent = `Precio de referencia: ${dinero(a.precio_referencia)}`;
+  $("temporal-referencia").textContent = `Precio de referencia: ${dinero(a.precio_referencia)} · ${fechaPrecio(a)} · ${proveedorPrecio(a)}`;
   $("temporal-importe").value = temporales.get(a.id) ?? a.precio_referencia ?? "";
   $("temporal-error").textContent = "";
   $("temporal-quitar").disabled = !temporales.has(a.id);
@@ -115,7 +118,7 @@ async function calcular() {
       abrir.onclick = e => { e.stopPropagation(); editarTemporal(a); };
       celda(fila, "").append(abrir);
       [a.unidad, new Intl.NumberFormat("es-AR", {maximumFractionDigits:6}).format(a.cantidad),
-       dinero(a.precio_unitario) + (a.precio_temporal ? " (estimado)" : ""), dinero(a.subtotal)].forEach(v => celda(fila,v));
+       dinero(a.precio_unitario) + (a.precio_temporal ? " (estimado)" : ""), fechaPrecio(a), proveedorPrecio(a), dinero(a.subtotal)].forEach(v => celda(fila,v));
       $("resumen").append(fila);
     }
   } catch (e) { if (version === revision) { $("total").textContent = ""; $("aviso").textContent = e.message; } }
@@ -128,7 +131,7 @@ $("editor").onsubmit = async e => {
   try {
     const id = seleccionado;
     const respuesta = await api(`/${id}`, {method:"PATCH", body:JSON.stringify({precio_unitario:$("precio").value.trim() || null})});
-    articulos.find(a => a.id === id).precio_unitario = respuesta.precio_unitario;
+    Object.assign(articulos.find(a => a.id === id), respuesta);
     $("editor").hidden = true; seleccionado = null;
     mostrarCatalogo(); mensaje("Precio de referencia guardado."); await calcular();
   } catch (e) { mensaje(e.message); }

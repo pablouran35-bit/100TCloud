@@ -21,7 +21,7 @@
     button.articulo-estimacion{background:transparent;border:0;color:#223c61;text-align:left;padding:4px;text-decoration:underline}
     [hidden]{display:none!important}#precio{width:150px}
   </style>
-  <script src="/app/administracion_precios.js?v=precio-temporal" defer></script>
+  <script src="/app/administracion_precios.js?v=origen-precio" defer></script>
 </head>
 <body><main>
   <a href="/app/administracion_menu.html">← Administración</a>
@@ -36,7 +36,7 @@
         <input id="excel-precios" type="file" accept=".xlsx" hidden>
       </div>
       <label for="busqueda">Buscar artículo</label><input id="busqueda" type="search" placeholder="Nombre del artículo">
-      <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Precio unitario</th><th></th></tr></thead><tbody id="catalogo"></tbody></table></div>
+      <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Precio unitario</th><th>Fecha precio</th><th>Proveedor</th><th></th></tr></thead><tbody id="catalogo"></tbody></table></div>
       <form id="editor" hidden>
         <p id="articulo-elegido"></p>
         <label for="precio">Precio unitario ($)</label>
@@ -60,7 +60,7 @@
       <ul id="sin-precio"></ul>
       <p id="alcance"></p><p id="total"></p><p id="aviso" role="status"></p>
       <small>Incluye cantidades pendientes de compra, solicitadas, pendientes, encargadas y no disponibles. Por defecto incluye planillas pendientes de aprobación. Excluye compras realizadas, señadas, entregadas, canceladas y rechazadas. No descuenta señas ni calcula deudas.</small>
-      <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th></tr></thead><tbody id="resumen"></tbody></table></div>
+      <div class="tabla"><table><thead><tr><th>Artículo</th><th>Unidad</th><th>Cantidad</th><th>Precio unitario</th><th>Fecha ref.</th><th>Proveedor ref.</th><th>Subtotal</th></tr></thead><tbody id="resumen"></tbody></table></div>
     </section>
   </div>
   <dialog id="coincidencia" aria-labelledby="titulo-coincidencia">
