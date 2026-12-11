@@ -408,3 +408,101 @@ async function cambiarEstado(articulo) {
     mostrarMensaje(error.message, true);
   }
 }
+
+{
+  const abrirComparacion = document.getElementById("comparar-articulos");
+  const dialogo = document.getElementById("comparacion-articulos");
+  const buscador = document.getElementById("buscar-comparacion");
+  const estado = document.getElementById("estado-comparacion");
+  const lista = document.getElementById("pares-comparacion");
+  const navegar = document.getElementById("navegar-comparacion");
+  const tamano = 30;
+  let pares = [], pagina = 0;
+  abrirComparacion.hidden = !roles.includes("ADMINISTRADOR");
+
+  function boton(texto, accion) {
+    const elemento = document.createElement("button");
+    elemento.type = "button";
+    elemento.textContent = texto;
+    elemento.onclick = accion;
+    return elemento;
+  }
+
+  function descripcion(articulo) {
+    return "#" + articulo.id + " " + articulo.nombre + " · " + (articulo.unidad || "Sin unidad")
+      + " · " + articulo.solicitudes + " solicitudes"
+      + (articulo.precio == null ? " · Sin precio" : " · $ " + articulo.precio + " · " + (articulo.fecha || "Sin fecha"))
+      + (articulo.proveedor ? " · " + articulo.proveedor : "") + (articulo.activo ? "" : " · Inactivo");
+  }
+
+  async function unificar(conservar, borrar, control) {
+    const unidadesDistintas = normalizar(conservar.unidad || "").trim() !== normalizar(borrar.unidad || "").trim();
+    const pregunta = "¿Conservar " + descripcion(conservar) + " y borrar " + descripcion(borrar) + "?\n\n"
+      + "Todas las solicitudes pasarán al artículo definitivo y quedará el precio de referencia más reciente."
+      + (unidadesDistintas ? "\nLas unidades difieren. Confirmá solo si las cantidades se pueden conservar tal cual." : "");
+    if (!window.confirm(pregunta)) return;
+    const acciones = [...lista.querySelectorAll("button"), ...navegar.querySelectorAll("button")];
+    const controlesActivos = acciones.filter(b => !b.disabled);
+    controlesActivos.forEach(b => b.disabled = true);
+    buscador.disabled = true;
+    control.textContent = "Unificando…";
+    try {
+      const resultado = await llamarApi("/administracion/articulos/unificar", {
+        method: "POST", body: JSON.stringify({conservar: conservar.id, borrar: borrar.id, unidad_confirmada: unidadesDistintas}),
+      });
+      await Promise.all([cargarComparacion(), cargarArticulos()]);
+      mostrarMensaje("Artículo unificado. Solicitudes reasignadas: " + resultado.solicitudes + ".");
+      estado.textContent = "Solicitudes reasignadas: " + resultado.solicitudes + ". " + estado.textContent;
+    } catch (error) {
+      estado.textContent = error.message;
+      control.textContent = "Conservar #" + conservar.id;
+    } finally {
+      buscador.disabled = false;
+      controlesActivos.forEach(b => b.disabled = false);
+    }
+  }
+
+  function renderizar() {
+    lista.replaceChildren();
+    navegar.replaceChildren();
+    const consulta = normalizar(buscador.value.trim());
+    const encontrados = pares.filter(({a,b}) => normalizar(descripcion(a) + " " + descripcion(b)).includes(consulta));
+    estado.textContent = encontrados.length ? encontrados.length + " coincidencias." : "No se encontraron coincidencias.";
+    for (const {a,b,exacta} of encontrados.slice(pagina*tamano,(pagina+1)*tamano)) {
+      const fila = document.createElement("div");
+      fila.className = "bloque";
+      const nombres = document.createElement("p");
+      nombres.textContent = (exacta ? "Iguales" : "Parecidos") + " · " + descripcion(a) + " / " + descripcion(b);
+      fila.append(nombres);
+      for (const [conservar,borrar] of [[a,b],[b,a]]) {
+        const control = boton("Conservar #" + conservar.id, () => unificar(conservar,borrar,control));
+        control.disabled = !conservar.activo;
+        fila.append(control);
+      }
+      lista.append(fila);
+    }
+    if (encontrados.length > tamano) {
+      const anterior = boton("Anterior", () => { pagina--; renderizar(); });
+      const siguiente = boton("Siguiente", () => { pagina++; renderizar(); });
+      anterior.disabled = pagina === 0;
+      siguiente.disabled = (pagina+1)*tamano >= encontrados.length;
+      navegar.append(anterior, siguiente);
+    }
+  }
+
+  async function cargarComparacion() {
+    lista.replaceChildren();
+    navegar.replaceChildren();
+    estado.textContent = "Buscando coincidencias…";
+    pares = await llamarApi("/administracion/articulos/comparar");
+    pagina = 0;
+    renderizar();
+  }
+
+  buscador.oninput = () => { pagina = 0; renderizar(); };
+  abrirComparacion.onclick = async () => {
+    dialogo.showModal();
+    try { await cargarComparacion(); }
+    catch (error) { estado.textContent = error.message; }
+  };
+}

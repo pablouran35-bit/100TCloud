@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import productoscloud
+import conexion
+import unificar_articulos
+from planillas_api import identidad_actual
 from administracion_api import requiere_administracion
 from articulos_proveedor import router as router_nombres_proveedor
 
@@ -11,6 +14,31 @@ router = APIRouter(
     tags=["Administración"]
 )
 router.include_router(router_nombres_proveedor)
+
+
+class UnificarArticulos(BaseModel):
+    conservar: int = Field(gt=0)
+    borrar: int = Field(gt=0)
+    unidad_confirmada: bool = False
+
+
+@router.get('/comparar')
+def comparar_articulos(identidad=Depends(identidad_actual)):
+    try:
+        return unificar_articulos.comparar(conexion.conectar, identidad['usuario_id'])
+    except PermissionError as error:
+        raise HTTPException(403, str(error)) from error
+
+
+@router.post('/unificar')
+def unificar_par(datos: UnificarArticulos, identidad=Depends(identidad_actual)):
+    try:
+        return unificar_articulos.unificar(
+            conexion.conectar, identidad['usuario_id'], datos.conservar, datos.borrar, datos.unidad_confirmada)
+    except PermissionError as error:
+        raise HTTPException(403, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
 
 
 class DatosArticulo(BaseModel):

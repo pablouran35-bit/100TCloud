@@ -222,7 +222,7 @@
     }
   </style>
 
-  <script src="/app/administracion_articulos.js" defer></script>
+  <script src="/app/administracion_articulos.js?v=unificar" defer></script>
 </head>
 
 <body>
@@ -240,6 +240,16 @@
 
     <div id="contenido" hidden>
       <p><a href="/app/administracion_precios.html">Cargar precios unitarios y estimar efectivo</a></p>
+      <p><button type="button" id="comparar-articulos" hidden>Comparar artículos</button></p>
+      <dialog id="comparacion-articulos" aria-labelledby="titulo-comparacion" style="width:min(850px, 92vw)">
+        <form method="dialog"><button type="submit" class="secundario">Cerrar</button></form>
+        <h2 id="titulo-comparacion">Comparar artículos</h2>
+        <label for="buscar-comparacion">Buscar en las coincidencias</label>
+        <input type="search" id="buscar-comparacion">
+        <p id="estado-comparacion" role="status"></p>
+        <div id="pares-comparacion" style="max-height:55vh;overflow:auto"></div>
+        <div id="navegar-comparacion"></div>
+      </dialog>
       <section class="bloque">
         <h2 id="titulo-formulario">Agregar un artículo</h2>
 
